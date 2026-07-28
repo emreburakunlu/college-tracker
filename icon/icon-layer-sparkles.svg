@@ -1,0 +1,15 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <!-- Sparkle dots — transparent background -->
+  <!-- Import this as the top/foreground detail layer in Icon Composer -->
+  <!-- Reduce opacity in Icon Composer to taste (suggested: 60–80%) -->
+
+  <!-- Left cluster -->
+  <circle cx="328" cy="328" r="9"   fill="rgba(255,255,255,0.72)"/>
+  <circle cx="306" cy="363" r="5"   fill="rgba(255,255,255,0.46)"/>
+  <circle cx="352" cy="294" r="6"   fill="rgba(255,255,255,0.54)"/>
+
+  <!-- Right cluster -->
+  <circle cx="698" cy="298" r="8"   fill="rgba(255,255,255,0.64)"/>
+  <circle cx="730" cy="333" r="4.5" fill="rgba(255,255,255,0.42)"/>
+  <circle cx="714" cy="262" r="3.5" fill="rgba(255,255,255,0.36)"/>
+</svg>
