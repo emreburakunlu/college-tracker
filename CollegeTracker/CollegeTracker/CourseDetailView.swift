@@ -15,6 +15,7 @@ struct CourseDetailView: View {
 
     @State private var showingEditCourse = false
     @State private var showingQuickAdd = false
+    @State private var showingImport = false
     /// Elements whose entries are showing.
     @State private var expanded: Set<PersistentIdentifier> = []
 
@@ -58,6 +59,16 @@ struct CourseDetailView: View {
         // one: hiding it turns off the edge swipe-back gesture.
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if course.semester != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showingImport = true } label: {
+                        Image(systemName: "doc.text.viewfinder")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(Theme.ink)
+                    }
+                    .accessibilityLabel("Update from syllabus")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit course") { showingEditCourse = true }
                     .font(PopFont.make(size: 14, weight: .heavy))
@@ -67,6 +78,9 @@ struct CourseDetailView: View {
         .popTabBarHidden()
         .sheet(isPresented: $showingEditCourse) { CourseFormView(course: course) }
         .sheet(isPresented: $showingQuickAdd) { QuickAddSheet(preselectedCourse: course) }
+        .sheet(isPresented: $showingImport) {
+            if let semester = course.semester { SyllabusImportView(semester: semester, course: course) }
+        }
     }
 
     // MARK: - Header card
@@ -103,8 +117,10 @@ struct CourseDetailView: View {
 
     /// "CENG212 · 3 CREDITS"
     private var overline: String {
-        let credits = "\(course.credit.trimmedString) CREDIT\(course.credit == 1 ? "" : "S")"
-        return course.code.isEmpty ? credits : "\(course.code.uppercased()) · \(credits)"
+        let credits = course.credit > 0
+            ? "\(course.credit.trimmedString) CREDIT\(course.credit == 1 ? "" : "S")" : nil
+        return [course.code.isEmpty ? nil : course.code.uppercased(), credits]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 
     // MARK: - Stat cards
@@ -126,11 +142,14 @@ struct CourseDetailView: View {
     }
 
     private func statCard(title: String, value: String) -> some View {
-        PopCard {
+        // A dash at this size reads as a bar, so say it in words.
+        let empty = value == "—"
+        return PopCard {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).popText(.caption)
-                Text(value)
-                    .font(PopFont.make(size: 32, weight: .heavy))
+                Text(empty ? "No scores yet" : value)
+                    .font(PopFont.make(size: empty ? 18 : 32, weight: .heavy))
+                    .frame(minHeight: 38, alignment: .leading)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)

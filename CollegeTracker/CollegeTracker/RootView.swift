@@ -20,6 +20,8 @@ struct RootView: View {
     @State private var showingProfile = false
     @State private var showingAddCourse = false
     @State private var showingQuickAdd = false
+    @State private var showingImport = false
+    @State private var showingAddChoice = false
 
     private var profile: UserProfile? { profiles.first }
 
@@ -78,6 +80,13 @@ struct RootView: View {
             .sheet(isPresented: $showingQuickAdd) {
                 QuickAddSheet()
             }
+            .sheet(isPresented: $showingImport) {
+                if let activeSemester { SyllabusImportView(semester: activeSemester) }
+            }
+            .confirmationDialog("Add a course", isPresented: $showingAddChoice, titleVisibility: .visible) {
+                Button("Import from a syllabus") { showingImport = true }
+                Button("Add by hand") { showingAddCourse = true }
+            }
             // Make sure the row exists before anything tries to bind to it —
             // creating it lazily inside a sheet builder would mutate the
             // context mid-render.
@@ -95,7 +104,7 @@ struct RootView: View {
             return
         }
         if semester.courses.isEmpty {
-            showingAddCourse = true
+            showingAddChoice = true
         } else {
             showingQuickAdd = true
         }

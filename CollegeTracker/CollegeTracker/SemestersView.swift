@@ -15,6 +15,9 @@ struct SemestersView: View {
     @State private var showingAddSemester = false
     /// Semester to add a course to, from the current-semester prompt.
     @State private var addingCourseTo: Semester?
+    @State private var importingTo: Semester?
+    /// The prompt asks how to add the first course.
+    @State private var promptSemester: Semester?
     @State private var pendingDelete: Semester?
 
     private var newestFirst: [Semester] { semesters.reversed() }
@@ -71,6 +74,15 @@ struct SemestersView: View {
                 SemesterFormView(nextOrder: (semesters.map(\.order).max() ?? 0) + 1)
             }
             .sheet(item: $addingCourseTo) { CourseFormView(semester: $0) }
+            .sheet(item: $importingTo) { SyllabusImportView(semester: $0) }
+            .confirmationDialog("Add a course to \(promptSemester?.name ?? "this semester")",
+                                isPresented: Binding(get: { promptSemester != nil },
+                                                     set: { if !$0 { promptSemester = nil } }),
+                                titleVisibility: .visible,
+                                presenting: promptSemester) { semester in
+                Button("Import from a syllabus") { importingTo = semester }
+                Button("Add by hand") { addingCourseTo = semester }
+            }
             .confirmationDialog("Delete \(pendingDelete?.name ?? "semester")?",
                                 isPresented: Binding(get: { pendingDelete != nil },
                                                      set: { if !$0 { pendingDelete = nil } }),
@@ -91,7 +103,7 @@ struct SemestersView: View {
         let number = (semesters.firstIndex { $0.persistentModelID == semester.persistentModelID } ?? 0) + 1
         Group {
             if semester.persistentModelID == emptyCurrent?.persistentModelID {
-                Button { addingCourseTo = semester } label: {
+                Button { promptSemester = semester } label: {
                     CurrentSemesterPrompt(semester: semester)
                 }
                 .buttonStyle(.plain)

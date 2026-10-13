@@ -16,6 +16,7 @@ struct SemesterDetailView: View {
 
     @State private var showingAddCourse    = false
     @State private var showingEditSemester = false
+    @State private var showingImport = false
     @State private var pendingDelete: Course?
 
     private var isActive: Bool { semester.isActive == true }
@@ -48,6 +49,9 @@ struct SemesterDetailView: View {
                     Button { showingAddCourse = true } label: {
                         Label("Add Course", systemImage: "plus")
                     }
+                    Button { showingImport = true } label: {
+                        Label("Import from Syllabus", systemImage: "doc.text.viewfinder")
+                    }
                     Button { showingEditSemester = true } label: {
                         Label("Rename Semester", systemImage: "pencil")
                     }
@@ -62,6 +66,7 @@ struct SemesterDetailView: View {
         .navigationDestination(for: Course.self) { CourseDetailView(course: $0) }
         .sheet(isPresented: $showingAddCourse)    { CourseFormView(semester: semester) }
         .sheet(isPresented: $showingEditSemester) { SemesterFormView(semester: semester) }
+        .sheet(isPresented: $showingImport) { SyllabusImportView(semester: semester) }
         .confirmationDialog("Delete \(pendingDelete?.displayCode ?? "course")?",
                             isPresented: Binding(get: { pendingDelete != nil },
                                                  set: { if !$0 { pendingDelete = nil } }),
@@ -126,6 +131,32 @@ struct SemesterDetailView: View {
         }
     }
 
+    // MARK: - Import
+
+    private var importCard: some View {
+        Button { showingImport = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "doc.text.viewfinder")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 44, height: 44)
+                    .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Theme.lemon))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Import from a syllabus").popText(.cardTitle)
+                    Text("PDF or screenshots — read on your iPhone").popText(.caption)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.lemonTint))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                .strokeBorder(Theme.ink, style: StrokeStyle(lineWidth: Theme.Border.card, dash: [6, 4])))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 4)
+    }
+
     // MARK: - Courses
 
     private var coursesSection: some View {
@@ -161,6 +192,7 @@ struct SemesterDetailView: View {
                     }
                 }
             }
+            importCard
         }
     }
 }

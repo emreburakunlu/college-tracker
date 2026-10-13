@@ -7,6 +7,10 @@
 //  elements you add count toward the grade. Each added element has its own
 //  weight (%) and one or more dated entries (e.g. two midterms).
 //
+//  It also reviews syllabus imports: given an `importDraft`, it opens
+//  pre-filled (merged into the course when updating one) with a note box
+//  listing what to check. Nothing is saved until Save.
+//
 
 import SwiftUI
 import SwiftData
@@ -15,7 +19,10 @@ import SwiftData
 
 private struct EntryDraft: Identifiable {
     let id = UUID()
-    var date: Date = .now
+    /// nil = no date yet (a syllabus that doesn't give one). New rows start on today.
+    var date: Date? = .now
+    /// Custom name ("Research Take-Home"); nil = automatic ("Homework 2").
+    var label: String? = nil
     /// Carried over from an existing entry so scores survive an edit.
     var score: Double? = nil
     var status: StudyStatus = .notStarted
@@ -34,6 +41,8 @@ struct CourseFormView: View {
 
     var semester: Semester?
     var course: Course?
+    /// A syllabus reading to pre-fill the form with.
+    var importDraft: SyllabusImport.CourseDraft? = nil
 
     @State private var code = ""
     @State private var name = ""
@@ -44,6 +53,8 @@ struct CourseFormView: View {
     @State private var scoringMode: ScoringMode = .weighted
     @State private var drafts: [ElementDraft] = []
     @State private var loaded = false
+    /// Notes about the import shown at the top of the form.
+    @State private var importNotes: [String] = []
 
     private var isEditing: Bool { course != nil }
     private var usesDirectSum: Bool { scoringMode == .directSum }
@@ -61,6 +72,10 @@ struct CourseFormView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let importDraft {
+                    importSection(importDraft)
+                }
+
                 Section("Course") {
                     TextField("Code (e.g. CENG214)", text: $code)
                         .autocorrectionDisabled()
@@ -162,6 +177,30 @@ struct CourseFormView: View {
         .tint(Theme.grape)
     }
 
+    // MARK: Import notes
+
+    private func importSection(_ draft: SyllabusImport.CourseDraft) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Filled in from \(draft.sourceDescription)", systemImage: "doc.text.viewfinder")
+                    .font(PopFont.make(size: 15, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
+                Text(draft.readByModel
+                     ? "Read on your iPhone with Apple Intelligence. Check everything — it can misread — then tap Save."
+                     : "Read with the simple reader. Check everything and fill in what's missing, then tap Save.")
+                    .font(PopTextStyle.meta.font)
+                    .foregroundStyle(Theme.muted)
+            }
+            .padding(.vertical, 4)
+            ForEach(importNotes, id: \.self) { note in
+                Label(note, systemImage: "exclamationmark.circle")
+                    .font(PopTextStyle.meta.font)
+                    .foregroundStyle(Theme.ink)
+            }
+        }
+        .listRowBackground(Theme.lemonTint)
+    }
+
     // MARK: Element section
 
     @ViewBuilder
@@ -212,13 +251,35 @@ struct CourseFormView: View {
     @ViewBuilder
     private func entryRow(draft: Binding<ElementDraft>, index: Int, category: GradeCategory) -> some View {
         let entries = draft.entries
-        let label = entries.wrappedValue.count > 1 ? "\(category.rawValue) \(index + 1)" : category.rawValue
+        let auto = entries.wrappedValue.count > 1 ? "\(category.rawValue) \(index + 1)" : category.rawValue
+        let label = entries.wrappedValue[index].label ?? auto
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text(label).font(.subheadline.weight(.medium))
-                DatePicker("", selection: entries[index].date, displayedComponents: .date)
-                    .labelsHidden()
-                    .font(.caption)
+                if entries.wrappedValue[index].date != nil {
+                    HStack(spacing: 6) {
+                        DatePicker("", selection: Binding(
+                            get: { entries.wrappedValue[index].date ?? .now },
+                            set: { entries.wrappedValue[index].date = $0 }
+                        ), displayedComponents: .date)
+                            .labelsHidden()
+                            .font(.caption)
+                        Button {
+                            entries.wrappedValue[index].date = nil
+                        } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove date")
+                    }
+                } else {
+                    Button {
+                        entries.wrappedValue[index].date = Calendar.current.startOfDay(for: .now)
+                    } label: {
+                        Label("Add date", systemImage: "calendar.badge.plus").font(.caption)
+                    }
+                    .buttonStyle(.borderless)
+                }
             }
             Spacer()
             if entries.wrappedValue.count > 1 {
@@ -257,6 +318,7 @@ struct CourseFormView: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
+        defer { if let importDraft { applyImport(importDraft) } }
         guard let course else { return }
         code = course.code
         name = course.name
@@ -272,13 +334,54 @@ struct CourseFormView: View {
                 category: el.category,
                 weightText: el.weight.trimmedString,
                 entries: el.sortedEntries.map { e in
-                    EntryDraft(date: e.dueDate ?? .now,
+                    EntryDraft(date: e.dueDate,
+                               label: e.customLabel,
                                score: e.score,
                                status: e.status)
                 }
             )
         }
         if drafts.isEmpty { /* leave empty so add-rows show */ }
+    }
+
+    /// Merges a syllabus reading into the form: fields it found replace
+    /// what's there, its elements are added or updated (keeping any scores
+    /// already entered), and elements it doesn't mention are left alone.
+    private func applyImport(_ d: SyllabusImport.CourseDraft) {
+        if !d.code.isEmpty { code = d.code }
+        if !d.name.isEmpty { name = d.name }
+        if !d.instructor.isEmpty { instructor = d.instructor }
+        if let credits = d.credits { creditText = credits.trimmedString }
+        if !d.elements.isEmpty { scoringMode = .weighted }
+
+        for el in d.elements {
+            let imported = el.entries.map { EntryDraft(date: $0.date, label: $0.label) }
+            if let idx = drafts.firstIndex(where: { $0.category == el.category }) {
+                drafts[idx].weightText = el.weight.trimmedString
+                for (i, entry) in imported.enumerated() {
+                    if i < drafts[idx].entries.count {
+                        // Keep the score; take the syllabus's date and name when it has them.
+                        if let date = entry.date { drafts[idx].entries[i].date = date }
+                        if let label = entry.label { drafts[idx].entries[i].label = label }
+                    } else {
+                        drafts[idx].entries.append(entry)
+                    }
+                }
+            } else {
+                drafts.append(ElementDraft(category: el.category,
+                                           weightText: el.weight.trimmedString,
+                                           entries: imported))
+            }
+        }
+        drafts.sort { $0.category.order < $1.category.order }
+
+        var notes = d.notes
+        let untouched = drafts.filter { dr in !d.elements.contains { $0.category == dr.category } }
+        if !untouched.isEmpty {
+            let names = untouched.map(\.category.rawValue).joined(separator: ", ")
+            notes.append("\(names) isn't in the syllabus and was left as it was — remove it if it no longer applies.")
+        }
+        importNotes = notes
     }
 
     private func save() {
@@ -335,17 +438,19 @@ struct CourseFormView: View {
 
             let existingEntries = element.sortedEntries
             for (i, entryDraft) in draft.entries.enumerated() {
-                let due = entryDraft.date
+                let due = entryDraft.date.map { Calendar.current.startOfDay(for: $0) }
                 if i < existingEntries.count {
                     let e = existingEntries[i]
                     e.order = i
                     e.dueDate = due
+                    e.customLabel = entryDraft.label
                     // keep its existing score/status
                 } else {
                     let e = GradeEntry(order: i,
                                        dueDate: due,
                                        score: entryDraft.score,
-                                       status: entryDraft.status)
+                                       status: entryDraft.status,
+                                       customLabel: entryDraft.label)
                     e.element = element
                     context.insert(e)
                 }
