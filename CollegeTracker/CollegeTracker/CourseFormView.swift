@@ -2,27 +2,32 @@
 //  CourseFormView.swift
 //  CollegeTracker
 //
-//  Create / edit a course. Below the basic fields the 5 fixed grade
-//  elements (Final, Midterm, Quiz, Homework, Lab) can be added. Only the
-//  elements you add count toward the grade. Each added element has its own
-//  weight (%) and one or more dated entries (e.g. two midterms).
+//  Create / edit a course. Below the basic fields come its grade elements:
+//  any of the five standard types (Final, Midterm, Quiz, Homework, Lab) and
+//  any number of custom ones ("Term Project"). Each element has a weight
+//  (%), one or more dated entries, and optional rules — count only the best
+//  N entries, give each entry its own %, a minimum to pass, or bonus credit.
 //
-//  It also reviews syllabus imports: given an `importDraft`, it opens
-//  pre-filled (merged into the course when updating one) with a note box
-//  listing what to check. Nothing is saved until Save.
+//  It also reviews syllabus imports and assistant drafts: given an
+//  `importDraft`, it opens pre-filled (merged into the course when updating
+//  one) with a note box listing what to check. Nothing is saved until Save.
 //
 
 import SwiftUI
 import SwiftData
 
-// MARK: - Draft state (used before / while building elements)
+// MARK: - Draft state
 
 private struct EntryDraft: Identifiable {
     let id = UUID()
+    /// The stored entry this row edits; nil for a new row.
+    var entryID: PersistentIdentifier? = nil
     /// nil = no date yet (a syllabus that doesn't give one). New rows start on today.
-    var date: Date? = .now
+    var date: Date? = Calendar.current.startOfDay(for: .now)
     /// Custom name ("Research Take-Home"); nil = automatic ("Homework 2").
     var label: String? = nil
+    /// This entry's own % when the element is itemized.
+    var weightText: String = ""
     /// Carried over from an existing entry so scores survive an edit.
     var score: Double? = nil
     var status: StudyStatus = .notStarted
@@ -30,10 +35,42 @@ private struct EntryDraft: Identifiable {
 
 private struct ElementDraft: Identifiable {
     let id = UUID()
+    /// The stored element this section edits; nil for a new element.
+    var elementID: PersistentIdentifier? = nil
     var category: GradeCategory
+    var customName: String = ""
+    var customIcon: String? = nil
     var weightText: String
     var entries: [EntryDraft]
+    // Rules
+    var dropLowest: Int = 0
+    var itemized: Bool = false
+    var minimumText: String = ""
+    var isBonus: Bool = false
+    var showsRules: Bool = false
+
+    var name: String {
+        category == .custom
+            ? (customName.trimmingCharacters(in: .whitespaces).isEmpty ? "Custom element" : customName)
+            : category.rawValue
+    }
+
+    var hasRules: Bool { dropLowest > 0 || itemized || !minimumText.isEmpty || isBonus }
+
+    /// Itemized elements are worth the sum of their entries.
+    var effectiveWeight: Double {
+        if itemized { return entries.reduce(0) { $0 + number($1.weightText) } }
+        return number(weightText)
+    }
 }
+
+private func number(_ text: String) -> Double {
+    Double(text.replacingOccurrences(of: ",", with: ".")) ?? 0
+}
+
+/// Icons offered for custom elements.
+private let customIcons = ["star", "hammer", "person.wave.2", "doc.richtext", "checklist",
+                           "bubble.left.and.text.bubble.right", "chart.bar", "paintbrush", "music.note", "figure.run"]
 
 struct CourseFormView: View {
     @Environment(\.modelContext) private var context
@@ -41,7 +78,7 @@ struct CourseFormView: View {
 
     var semester: Semester?
     var course: Course?
-    /// A syllabus reading to pre-fill the form with.
+    /// A syllabus or assistant reading to pre-fill the form with.
     var importDraft: SyllabusImport.CourseDraft? = nil
 
     @State private var code = ""
@@ -59,14 +96,13 @@ struct CourseFormView: View {
     private var isEditing: Bool { course != nil }
     private var usesDirectSum: Bool { scoringMode == .directSum }
 
-    private var remainingCategories: [GradeCategory] {
-        GradeCategory.allCases
-            .filter { cat in !drafts.contains(where: { $0.category == cat }) }
-            .sorted { $0.order < $1.order }
+    private var remainingStandard: [GradeCategory] {
+        GradeCategory.standard.filter { cat in !drafts.contains(where: { $0.category == cat }) }
     }
 
+    /// Bonus elements sit outside the 100%.
     private var totalWeight: Double {
-        drafts.reduce(0) { $0 + (Double($1.weightText.replacingOccurrences(of: ",", with: ".")) ?? 0) }
+        drafts.filter { !$0.isBonus }.reduce(0) { $0 + $1.effectiveWeight }
     }
 
     var body: some View {
@@ -106,20 +142,22 @@ struct CourseFormView: View {
                     elementSection($draft)
                 }
 
-                if !remainingCategories.isEmpty {
-                    Section {
-                        ForEach(remainingCategories) { cat in
-                            Button { addElement(cat) } label: {
-                                Label("Add \(cat.rawValue)", systemImage: "plus.circle.fill")
-                                    .foregroundStyle(Theme.grape)
-                            }
+                Section {
+                    ForEach(remainingStandard) { cat in
+                        Button { addElement(cat) } label: {
+                            Label("Add \(cat.rawValue)", systemImage: "plus.circle.fill")
+                                .foregroundStyle(Theme.grape)
                         }
-                    } header: {
-                        Text(drafts.isEmpty ? "Grade Elements" : "Add Another Element")
-                    } footer: {
-                        if drafts.isEmpty {
-                            Text("Add the elements that apply to this course. Only what you add affects the grade. Each element has a weight; add multiple dates for repeated elements (e.g. two midterms).")
-                        }
+                    }
+                    Button { addElement(.custom) } label: {
+                        Label("Add custom element", systemImage: "sparkles")
+                            .foregroundStyle(Theme.grape)
+                    }
+                } header: {
+                    Text(drafts.isEmpty ? "Grade Elements" : "Add Another Element")
+                } footer: {
+                    if drafts.isEmpty {
+                        Text("Add the elements that apply to this course. Only what you add affects the grade. Use a custom element for anything else — a project, a presentation, attendance.")
                     }
                 }
 
@@ -134,7 +172,7 @@ struct CourseFormView: View {
                         }
                     } footer: {
                         if abs(totalWeight - 100) >= 0.01 {
-                            Text("Element weights add up to \(totalWeight.trimmedString)%. They should total 100%.")
+                            Text("Element weights add up to \(totalWeight.trimmedString)%. They should total 100% (bonus elements don't count).")
                                 .foregroundStyle(Theme.tangerine)
                         }
                     }
@@ -205,16 +243,37 @@ struct CourseFormView: View {
 
     @ViewBuilder
     private func elementSection(_ draft: Binding<ElementDraft>) -> some View {
-        let cat = draft.wrappedValue.category
+        let d = draft.wrappedValue
         Section {
-            HStack {
-                Label(cat.rawValue, systemImage: cat.systemImage)
-                    .font(.headline)
+            HStack(spacing: 10) {
+                if d.category == .custom {
+                    Menu {
+                        ForEach(customIcons, id: \.self) { icon in
+                            Button { draft.wrappedValue.customIcon = icon } label: { Image(systemName: icon) }
+                        }
+                    } label: {
+                        Image(systemName: d.customIcon ?? GradeCategory.custom.systemImage)
+                            .font(.headline)
+                            .frame(width: 28)
+                    }
+                    .accessibilityLabel("Choose icon")
+                    TextField("Name (e.g. Term Project)", text: draft.customName)
+                        .font(.headline)
+                        .textInputAutocapitalization(.words)
+                } else {
+                    Label(d.category.rawValue, systemImage: d.category.systemImage)
+                        .font(.headline)
+                }
                 Spacer()
                 if usesDirectSum {
                     Text("scores added up")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                } else if d.itemized {
+                    Text("\(d.effectiveWeight.trimmedString)%")
+                        .font(.body.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Weight \(d.effectiveWeight.trimmedString) percent, from the items")
                 } else {
                     TextField("0", text: draft.weightText)
                         .keyboardType(.decimalPad)
@@ -224,39 +283,114 @@ struct CourseFormView: View {
                 }
             }
 
-            ForEach(Array(draft.wrappedValue.entries.enumerated()), id: \.element.id) { index, _ in
-                entryRow(draft: draft, index: index, category: cat)
+            ForEach(Array(d.entries.enumerated()), id: \.element.id) { index, _ in
+                entryRow(draft: draft, index: index)
             }
 
             Button {
-                if let idx = drafts.firstIndex(where: { $0.id == draft.wrappedValue.id }) {
-                    withAnimation { drafts[idx].entries.append(EntryDraft()) }
-                }
+                withAnimation { draft.wrappedValue.entries.append(EntryDraft()) }
             } label: {
-                Label("Add new \(cat.rawValue)", systemImage: "plus.circle")
+                Label("Add new \(d.name)", systemImage: "plus.circle")
+                    .font(.subheadline)
+            }
+
+            DisclosureGroup(isExpanded: draft.showsRules) {
+                rules(draft)
+            } label: {
+                Label(d.hasRules ? "Rules · \(ruleSummary(d))" : "Rules",
+                      systemImage: "slider.horizontal.3")
                     .font(.subheadline)
             }
 
             Button(role: .destructive) {
-                removeElement(cat)
+                withAnimation { drafts.removeAll { $0.id == d.id } }
             } label: {
-                Label("Remove \(cat.rawValue)", systemImage: "trash")
+                Label("Remove \(d.name)", systemImage: "trash")
                     .font(.subheadline)
             }
         } header: {
-            Text(cat.rawValue)
+            Text(d.isBonus ? "\(d.name) · bonus" : d.name)
         }
     }
 
     @ViewBuilder
-    private func entryRow(draft: Binding<ElementDraft>, index: Int, category: GradeCategory) -> some View {
+    private func rules(_ draft: Binding<ElementDraft>) -> some View {
+        let d = draft.wrappedValue
+        if d.entries.count > 1 && !d.itemized {
+            Stepper(value: draft.dropLowest, in: 0...(d.entries.count - 1)) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(d.dropLowest == 0
+                         ? "All \(d.entries.count) count"
+                         : "Best \(d.entries.count - d.dropLowest) of \(d.entries.count) count")
+                    Text("Drop the lowest scores").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        if !usesDirectSum && d.entries.count > 1 {
+            Toggle(isOn: Binding(
+                get: { d.itemized },
+                set: { on in
+                    withAnimation {
+                        draft.wrappedValue.itemized = on
+                        if on {
+                            // Start from an even split of the current weight.
+                            let share = number(d.weightText) / Double(max(d.entries.count, 1))
+                            for i in draft.wrappedValue.entries.indices where draft.wrappedValue.entries[i].weightText.isEmpty {
+                                draft.wrappedValue.entries[i].weightText = share.trimmedString
+                            }
+                            draft.wrappedValue.dropLowest = 0
+                        } else {
+                            draft.wrappedValue.weightText = d.effectiveWeight.trimmedString
+                        }
+                    }
+                })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Different % for each item")
+                    Text("e.g. HW1 5%, HW2 15%").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Minimum to pass")
+                Text(usesDirectSum ? "Points needed in this element" : "Score needed in this element, out of 100")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            TextField("none", text: draft.minimumText)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 64)
+        }
+        if !usesDirectSum {
+            Toggle(isOn: draft.isBonus) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Bonus (extra credit)")
+                    Text("Added on top; not part of the 100%").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func ruleSummary(_ d: ElementDraft) -> String {
+        var parts: [String] = []
+        if d.dropLowest > 0 { parts.append("best \(d.entries.count - d.dropLowest) of \(d.entries.count)") }
+        if d.itemized { parts.append("own % per item") }
+        if !d.minimumText.isEmpty { parts.append("min \(d.minimumText)") }
+        if d.isBonus { parts.append("bonus") }
+        return parts.joined(separator: ", ")
+    }
+
+    @ViewBuilder
+    private func entryRow(draft: Binding<ElementDraft>, index: Int) -> some View {
+        let d = draft.wrappedValue
         let entries = draft.entries
-        let auto = entries.wrappedValue.count > 1 ? "\(category.rawValue) \(index + 1)" : category.rawValue
-        let label = entries.wrappedValue[index].label ?? auto
+        let auto = d.entries.count > 1 ? "\(d.name) \(index + 1)" : d.name
+        let label = d.entries[index].label ?? auto
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text(label).font(.subheadline.weight(.medium))
-                if entries.wrappedValue[index].date != nil {
+                if d.entries[index].date != nil {
                     HStack(spacing: 6) {
                         DatePicker("", selection: Binding(
                             get: { entries.wrappedValue[index].date ?? .now },
@@ -282,15 +416,26 @@ struct CourseFormView: View {
                 }
             }
             Spacer()
-            if entries.wrappedValue.count > 1 {
+            if d.itemized && !usesDirectSum {
+                TextField("0", text: entries[index].weightText)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 48)
+                    .accessibilityLabel("\(label) weight")
+                Text("%").foregroundStyle(.secondary)
+            }
+            if d.entries.count > 1 {
                 Button(role: .destructive) {
-                    if let idx = drafts.firstIndex(where: { $0.id == draft.wrappedValue.id }) {
-                        drafts[idx].entries.remove(at: index)
+                    withAnimation {
+                        draft.wrappedValue.entries.remove(at: index)
+                        draft.wrappedValue.dropLowest = min(draft.wrappedValue.dropLowest,
+                                                            max(draft.wrappedValue.entries.count - 1, 0))
                     }
                 } label: {
                     Image(systemName: "minus.circle.fill").foregroundStyle(Theme.danger)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Remove \(label)")
             }
         }
         .padding(.vertical, 2)
@@ -303,14 +448,17 @@ struct CourseFormView: View {
             drafts.append(ElementDraft(category: cat,
                                        weightText: cat.suggestedWeight.trimmedString,
                                        entries: [EntryDraft()]))
-            drafts.sort { $0.category.order < $1.category.order }
+            sortDrafts()
         }
     }
 
-    private func removeElement(_ cat: GradeCategory) {
-        withAnimation {
-            drafts.removeAll { $0.category == cat }
-        }
+    private func sortDrafts() {
+        // Stable: custom elements keep the order they were added in.
+        drafts = drafts.enumerated().sorted {
+            $0.element.category.order != $1.element.category.order
+                ? $0.element.category.order < $1.element.category.order
+                : $0.offset < $1.offset
+        }.map(\.element)
     }
 
     // MARK: Load / Save
@@ -331,61 +479,97 @@ struct CourseFormView: View {
         }
         drafts = course.sortedElements.map { el in
             ElementDraft(
+                elementID: el.persistentModelID,
                 category: el.category,
+                customName: el.customName ?? "",
+                customIcon: el.customIcon,
                 weightText: el.weight.trimmedString,
                 entries: el.sortedEntries.map { e in
-                    EntryDraft(date: e.dueDate,
+                    EntryDraft(entryID: e.persistentModelID,
+                               date: e.dueDate,
                                label: e.customLabel,
+                               weightText: e.weight.map(\.trimmedString) ?? "",
                                score: e.score,
                                status: e.status)
-                }
+                },
+                dropLowest: el.dropLowest ?? 0,
+                itemized: el.isItemized,
+                minimumText: el.minimumScore.map(\.trimmedString) ?? "",
+                isBonus: el.bonus
             )
         }
-        if drafts.isEmpty { /* leave empty so add-rows show */ }
     }
 
-    /// Merges a syllabus reading into the form: fields it found replace
-    /// what's there, its elements are added or updated (keeping any scores
-    /// already entered), and elements it doesn't mention are left alone.
+    /// Merges a reading into the form: fields it found replace what's there,
+    /// its elements are added or updated (keeping any scores already
+    /// entered), and elements it doesn't mention are left alone.
     private func applyImport(_ d: SyllabusImport.CourseDraft) {
         if !d.code.isEmpty { code = d.code }
         if !d.name.isEmpty { name = d.name }
         if !d.instructor.isEmpty { instructor = d.instructor }
         if let credits = d.credits { creditText = credits.trimmedString }
-        if !d.elements.isEmpty { scoringMode = .weighted }
+        if !d.elements.isEmpty && course == nil { scoringMode = .weighted }
 
+        var touched = Set<UUID>()
         for el in d.elements {
-            let imported = el.entries.map { EntryDraft(date: $0.date, label: $0.label) }
-            if let idx = drafts.firstIndex(where: { $0.category == el.category }) {
-                drafts[idx].weightText = el.weight.trimmedString
+            let imported = el.entries.map {
+                EntryDraft(date: $0.date, label: $0.label, weightText: $0.weight.map(\.trimmedString) ?? "")
+            }
+            let match = drafts.firstIndex { dr in
+                el.category == .custom
+                    ? dr.category == .custom && SyllabusImport.fold(dr.customName) == SyllabusImport.fold(el.customName ?? "")
+                    : dr.category == el.category
+            }
+            if let idx = match {
+                if el.weight > 0 { drafts[idx].weightText = el.weight.trimmedString }
                 for (i, entry) in imported.enumerated() {
                     if i < drafts[idx].entries.count {
-                        // Keep the score; take the syllabus's date and name when it has them.
+                        // Keep the score; take the reading's date, name and % when it has them.
                         if let date = entry.date { drafts[idx].entries[i].date = date }
                         if let label = entry.label { drafts[idx].entries[i].label = label }
+                        if !entry.weightText.isEmpty { drafts[idx].entries[i].weightText = entry.weightText }
                     } else {
                         drafts[idx].entries.append(entry)
                     }
                 }
+                applyRules(el, to: &drafts[idx])
+                touched.insert(drafts[idx].id)
             } else {
-                drafts.append(ElementDraft(category: el.category,
-                                           weightText: el.weight.trimmedString,
-                                           entries: imported))
+                var new = ElementDraft(category: el.category,
+                                       customName: el.customName ?? "",
+                                       customIcon: el.customIcon,
+                                       weightText: el.weight.trimmedString,
+                                       entries: imported.isEmpty ? [EntryDraft(date: nil)] : imported)
+                applyRules(el, to: &new)
+                touched.insert(new.id)
+                drafts.append(new)
             }
         }
-        drafts.sort { $0.category.order < $1.category.order }
+        sortDrafts()
 
         var notes = d.notes
-        let untouched = drafts.filter { dr in !d.elements.contains { $0.category == dr.category } }
-        if !untouched.isEmpty {
-            let names = untouched.map(\.category.rawValue).joined(separator: ", ")
-            notes.append("\(names) isn't in the syllabus and was left as it was — remove it if it no longer applies.")
+        if !d.elements.isEmpty, d.replacesGrading {
+            let untouched = drafts.filter { !touched.contains($0.id) }
+            if !untouched.isEmpty {
+                let names = untouched.map(\.name).joined(separator: ", ")
+                notes.append("\(names) isn't in the syllabus and was left as it was — remove it if it no longer applies.")
+            }
         }
         importNotes = notes
     }
 
+    private func applyRules(_ el: SyllabusImport.ElementDraft, to draft: inout ElementDraft) {
+        if el.entries.contains(where: { ($0.weight ?? 0) > 0 }) { draft.itemized = true }
+        if let drop = el.dropLowest, !draft.itemized {
+            draft.dropLowest = max(0, min(drop, max(draft.entries.count - 1, 0)))
+        }
+        if let minimum = el.minimumScore { draft.minimumText = minimum > 0 ? minimum.trimmedString : "" }
+        if let bonus = el.isBonus { draft.isBonus = bonus }
+        draft.showsRules = draft.hasRules
+    }
+
     private func save() {
-        let credit = Double(creditText.replacingOccurrences(of: ",", with: ".")) ?? 0
+        let credit = number(creditText)
         let letterRaw = hasLetter ? letter.rawValue : nil
         let previousLetter = course?.letterGradeRaw
 
@@ -415,51 +599,52 @@ struct CourseFormView: View {
         dismiss()
     }
 
-    /// Rebuild the course's elements from the drafts, preserving entry scores
-    /// and statuses by position where possible.
+    /// Rebuild the course's elements from the drafts, preserving each entry's
+    /// score and status.
     private func reconcileElements(on course: Course) {
-        // Remove elements whose category was dropped.
-        for el in course.elements where !drafts.contains(where: { $0.category == el.category }) {
+        let kept = Set(drafts.compactMap(\.elementID))
+        for el in course.elements where !kept.contains(el.persistentModelID) {
             context.delete(el)
         }
 
         for draft in drafts {
-            let weight = Double(draft.weightText.replacingOccurrences(of: ",", with: ".")) ?? 0
             let element: GradeElement
-            if let existing = course.elements.first(where: { $0.category == draft.category }) {
-                existing.weight = weight
+            if let id = draft.elementID, let existing = course.elements.first(where: { $0.persistentModelID == id }) {
                 element = existing
             } else {
-                let new = GradeElement(category: draft.category, weight: weight)
-                new.course = course
-                context.insert(new)
-                element = new
+                element = GradeElement(category: draft.category, weight: 0)
+                element.course = course
+                context.insert(element)
             }
+            element.weight = draft.effectiveWeight
+            if draft.category == .custom {
+                let trimmed = draft.customName.trimmingCharacters(in: .whitespaces)
+                element.customName = trimmed.isEmpty ? "Custom" : trimmed
+                element.customIcon = draft.customIcon
+            }
+            element.dropLowest = draft.dropLowest > 0 && !draft.itemized ? draft.dropLowest : nil
+            let minimum = number(draft.minimumText)
+            element.minimumScore = minimum > 0 ? minimum : nil
+            element.isBonus = draft.isBonus ? true : nil
 
-            let existingEntries = element.sortedEntries
-            for (i, entryDraft) in draft.entries.enumerated() {
-                let due = entryDraft.date.map { Calendar.current.startOfDay(for: $0) }
-                if i < existingEntries.count {
-                    let e = existingEntries[i]
-                    e.order = i
-                    e.dueDate = due
-                    e.customLabel = entryDraft.label
-                    // keep its existing score/status
-                } else {
-                    let e = GradeEntry(order: i,
-                                       dueDate: due,
-                                       score: entryDraft.score,
-                                       status: entryDraft.status,
-                                       customLabel: entryDraft.label)
-                    e.element = element
-                    context.insert(e)
-                }
+            let keptEntries = Set(draft.entries.compactMap(\.entryID))
+            for e in element.entries where !keptEntries.contains(e.persistentModelID) {
+                context.delete(e)
             }
-            // Delete surplus entries beyond the draft count.
-            if existingEntries.count > draft.entries.count {
-                for e in existingEntries[draft.entries.count...] {
-                    context.delete(e)
+            for (i, entryDraft) in draft.entries.enumerated() {
+                let entry: GradeEntry
+                if let id = entryDraft.entryID, let existing = element.entries.first(where: { $0.persistentModelID == id }) {
+                    entry = existing   // keeps its score and status
+                } else {
+                    entry = GradeEntry(order: i, score: entryDraft.score, status: entryDraft.status)
+                    entry.element = element
+                    context.insert(entry)
                 }
+                entry.order = i
+                entry.dueDate = entryDraft.date.map { Calendar.current.startOfDay(for: $0) }
+                entry.customLabel = entryDraft.label
+                let w = number(entryDraft.weightText)
+                entry.weight = draft.itemized && w > 0 ? w : nil
             }
         }
     }

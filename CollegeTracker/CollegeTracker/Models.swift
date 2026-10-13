@@ -6,11 +6,19 @@
 //
 //  Hierarchy:  Semester → Course → GradeElement → GradeEntry
 //
-//  A GradeElement is one of the 5 fixed assessment types (Final, Midterm,
-//  Quiz, Homework, Lab). Each element carries a single weight (% of the
+//  A GradeElement is one of the 5 standard assessment types (Final, Midterm,
+//  Quiz, Homework, Lab) or a custom one ("Term Project") that a course can
+//  have any number of. Each element carries a single weight (% of the
 //  course) and can hold one or more dated GradeEntry instances
 //  (e.g. Midterm 1, Midterm 2). The element's score is the average of its
 //  graded entries, multiplied by the element weight.
+//
+//  Optional grading rules (all nil = the plain behaviour above):
+//    • GradeElement.dropLowest — the lowest N entries don't count ("best 3 of 4").
+//    • GradeEntry.weight — entries carry their own % ("HW1 5%, HW2 15%").
+//    • GradeElement.minimumScore — a pass requirement ("final ≥ 40").
+//    • GradeElement.isBonus — extra credit on top of the 100%.
+//  Every new property is optional so existing stores migrate automatically.
 //
 
 import Foundation
@@ -25,6 +33,11 @@ enum GradeCategory: String, Codable, CaseIterable, Identifiable {
     case quiz     = "Quiz"
     case homework = "Homework"
     case lab      = "Lab"
+    /// Named by the element's `customName`; a course can have several.
+    case custom   = "Custom"
+
+    /// The five built-in types (everything except `.custom`).
+    static var standard: [GradeCategory] { allCases.filter { $0 != .custom } }
 
     var id: String { rawValue }
 
@@ -36,6 +49,7 @@ enum GradeCategory: String, Codable, CaseIterable, Identifiable {
         case .quiz: return 2
         case .homework: return 3
         case .lab: return 4
+        case .custom: return 5
         }
     }
 
@@ -46,6 +60,7 @@ enum GradeCategory: String, Codable, CaseIterable, Identifiable {
         case .quiz:     return "questionmark.circle"
         case .homework: return "pencil.and.list.clipboard"
         case .lab:      return "flask"
+        case .custom:   return "star"
         }
     }
 
@@ -57,6 +72,7 @@ enum GradeCategory: String, Codable, CaseIterable, Identifiable {
         case .quiz:     return 10
         case .homework: return 10
         case .lab:      return 10
+        case .custom:   return 10
         }
     }
 }
@@ -213,6 +229,16 @@ final class GradeElement {
     /// Percentage weight of this element in the course (e.g. 30 for 30%).
     var weight: Double
     var createdAt: Date
+    /// Display name for a `.custom` element ("Term Project"); nil for standard ones.
+    var customName: String?
+    /// SF Symbol for a `.custom` element; nil = the category's icon.
+    var customIcon: String?
+    /// How many of the lowest graded entries don't count; nil/0 = all count.
+    var dropLowest: Int?
+    /// Minimum average (out of 100, or points for direct-sum) needed to pass; nil = none.
+    var minimumScore: Double?
+    /// Extra credit: its points are added on top and its weight isn't part of the 100%.
+    var isBonus: Bool?
 
     var course: Course?
 
@@ -239,6 +265,9 @@ final class GradeEntry {
     /// User-overridden display name (e.g. renaming "Midterm 2" to "Final Project").
     /// nil = fall back to the element's auto-generated label.
     var customLabel: String?
+    /// This entry's own % of the course ("HW2 is 15%"); nil = entries share the
+    /// element's weight equally.
+    var weight: Double?
 
     var element: GradeElement?
 

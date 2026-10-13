@@ -2,13 +2,16 @@
 //  SyllabusImport.swift
 //  CollegeTracker
 //
-//  Turns what was read from a syllabus (by the on-device model, or by the
-//  simple fallback parser) into a course draft the course form can show.
+//  Turns what was read from a syllabus (by the on-device model, the
+//  assistant, or the simple fallback parser) into a course draft the
+//  course form can show.
 //
 //  The model's answer is never trusted as-is. This file:
-//    • maps each graded component onto the app's five element types,
-//      giving the leftovers (projects, presentations) a free slot and a
-//      note saying so — weights stay exactly as the syllabus states;
+//    • maps components onto the five standard element types, and anything
+//      else (projects, presentations, attendance…) onto custom elements
+//      with the syllabus's own name — weights stay exactly as written;
+//    • merges repeated parts ("Midterm 1 20%" + "Midterm 2 20%") into one
+//      element, giving each its own % when the parts differ;
 //    • keeps a date only if it is written in the syllabus on a line that
 //      mentions that component (models like to borrow the first date they see);
 //    • takes names from the syllabus's own spelling (keeps "ğ", drops "Prof. Dr.").
@@ -33,6 +36,11 @@ enum SyllabusImport {
         var kind: ComponentKind
         var count: Int
         var dates: [String]
+        /// "Best 3 of 4" → 1.
+        var dropLowest: Int = 0
+        /// "At least 40 on the final" → 40.
+        var minimumScore: Double = 0
+        var isBonus: Bool = false
     }
 
     struct RawCourse {
@@ -50,14 +58,23 @@ enum SyllabusImport {
         /// Shown instead of the auto label ("Research Take-Home"); nil = auto.
         var label: String?
         var date: Date?
+        /// This entry's own % of the course, when parts differ ("HW1 5%").
+        var weight: Double? = nil
     }
 
     struct ElementDraft: Equatable {
         var category: GradeCategory
+        /// Name for a `.custom` element.
+        var customName: String? = nil
+        var customIcon: String? = nil
         var weight: Double
         var entries: [EntryDraft]
         /// The syllabus's name for this component.
         var sourceName: String
+        // Rules; nil = leave as it is.
+        var dropLowest: Int? = nil
+        var minimumScore: Double? = nil
+        var isBonus: Bool? = nil
     }
 
     struct CourseDraft {
@@ -73,6 +90,9 @@ enum SyllabusImport {
         var sourceDescription: String
         /// Whether the on-device model read it (false = simple fallback parser).
         var readByModel: Bool
+        /// A full grading breakdown (syllabus) rather than a single change
+        /// (assistant) — only then are elements it doesn't mention pointed out.
+        var replacesGrading: Bool = true
     }
 
     // MARK: - Build
@@ -82,51 +102,18 @@ enum SyllabusImport {
         var notes: [String] = []
 
         // Components with no usable weight can't be graded; drop them but say so.
-        var components = raw.components.filter { $0.weight > 0 && $0.weight <= 100 }
+        let components = raw.components.filter { $0.weight > 0 && $0.weight <= 100 }
         let dropped = raw.components.count - components.count
         if dropped > 0 {
             notes.append("Skipped \(dropped) item\(dropped == 1 ? "" : "s") without a clear percentage.")
         }
-        components = mergingEqualParts(components)
-        // Biggest first, so the main assessments get the obvious slots.
-        components.sort { $0.weight > $1.weight }
 
         var undated: [String] = []
-        var used = Set<GradeCategory>()
         var elements: [ElementDraft] = []
-        var overflow: [RawComponent] = []
-
-        for component in components {
-            guard let category = slot(for: component, used: used) else {
-                overflow.append(component)
-                continue
-            }
-            used.insert(category)
-
-            let count = max(1, min(component.count, 20))
-            let dates = verifiedDates(component.dates, for: component, in: sourceText)
-            let wantsLabel = !nameMatches(component.name, category: category)
-            let entries: [EntryDraft] = (0..<count).map { i in
-                var label: String? = nil
-                if wantsLabel {
-                    label = count > 1 ? "\(cleanName(component.name)) \(i + 1)" : cleanName(component.name)
-                }
-                return EntryDraft(label: label, date: i < dates.count ? dates[i] : nil)
-            }
-            elements.append(ElementDraft(category: category,
-                                         weight: component.weight,
-                                         entries: entries,
-                                         sourceName: cleanName(component.name)))
-
-            if category != natural(component.kind) {
-                notes.append("“\(cleanName(component.name))” (\(component.weight.trimmedString)%) is kept under \(category.rawValue) — the app has five element types.")
-            }
-            if dates.isEmpty { undated.append(cleanName(component.name)) }
-        }
-
-        if !overflow.isEmpty {
-            let names = overflow.map { "\(cleanName($0.name)) (\($0.weight.trimmedString)%)" }.joined(separator: ", ")
-            notes.append("No free element left for \(names). Add the weight to a related element by hand.")
+        for group in grouped(components) {
+            let element = makeElement(group, sourceText: sourceText)
+            if element.entries.allSatisfy({ $0.date == nil }) { undated.append(element.sourceName) }
+            elements.append(element)
         }
 
         if !undated.isEmpty {
@@ -134,7 +121,7 @@ enum SyllabusImport {
         }
 
         elements.sort { $0.category.order < $1.category.order }
-        let total = elements.reduce(0) { $0 + $1.weight }
+        let total = elements.filter { $0.isBonus != true }.reduce(0) { $0 + $1.weight }
         if !elements.isEmpty, abs(total - 100) >= 0.5 {
             notes.append("Weights add up to \(total.trimmedString)%, not 100% — check the grading section.")
         }
@@ -156,39 +143,97 @@ enum SyllabusImport {
                            readByModel: readByModel)
     }
 
-    /// "Midterm 1 (20%)" + "Midterm 2 (20%)" → one Midterm worth 40% with two
-    /// entries. The app averages an element's entries, which is exact when
-    /// the parts are worth the same. Unequal parts stay separate.
-    static func mergingEqualParts(_ components: [RawComponent]) -> [RawComponent] {
-        var result: [RawComponent] = []
-        var handled = Set<Int>()
-        for (i, c) in components.enumerated() where !handled.contains(i) {
-            guard natural(c.kind) != nil else { result.append(c); continue }
-            let group = components.indices.filter {
-                !handled.contains($0) && components[$0].kind == c.kind
+    // MARK: - Grouping
+
+    /// Standard kinds group by kind ("Midterm 1" + "Midterm 2"); everything
+    /// else groups by name, so "Paper Presentation" and "Term Project" stay
+    /// separate custom elements. Bonus items always stand alone.
+    static func grouped(_ components: [RawComponent]) -> [[RawComponent]] {
+        var groups: [[RawComponent]] = []
+        var keys: [String] = []
+        for c in components {
+            let key: String
+            if c.isBonus {
+                key = "bonus:\(fold(c.name))"
+            } else if natural(c.kind) != nil {
+                key = "kind:\(c.kind.rawValue)"
+            } else {
+                key = "name:\(fold(stripNumber(c.name)))"
             }
-            let perEntry = group.map { components[$0].weight / Double(max(components[$0].count, 1)) }
-            guard group.count > 1, perEntry.allSatisfy({ abs($0 - perEntry[0]) < 0.01 }) else {
-                handled.insert(i)
-                result.append(c)
-                continue
+            if let i = keys.firstIndex(of: key) {
+                groups[i].append(c)
+            } else {
+                keys.append(key)
+                groups.append([c])
             }
-            group.forEach { handled.insert($0) }
-            let parts = group.map { components[$0] }
-            result.append(RawComponent(
-                name: commonName(parts.map(\.name)),
-                weight: parts.reduce(0) { $0 + $1.weight },
-                kind: c.kind,
-                count: parts.reduce(0) { $0 + max($1.count, 1) },
-                dates: parts.flatMap(\.dates)))
         }
-        return result
+        return groups
+    }
+
+    private static func makeElement(_ parts: [RawComponent], sourceText: String) -> ElementDraft {
+        let first = parts[0]
+        let category = first.isBonus ? .custom : (natural(first.kind) ?? .custom)
+        let baseName = cleanName(parts.count > 1 ? commonName(parts.map(\.name)) : first.name)
+
+        // One entry per instance; each part's weight is split over its instances.
+        var entries: [EntryDraft] = []
+        var perEntry: [Double] = []
+        for part in parts {
+            let count = max(1, min(part.count, 20))
+            let dates = verifiedDates(part.dates, for: part, in: sourceText)
+            for i in 0..<count {
+                let label: String?
+                if parts.count > 1 {
+                    label = nameMatches(part.name, category: category) ? nil : cleanName(part.name)
+                } else if category == .custom || !nameMatches(part.name, category: category) {
+                    label = count > 1 ? "\(cleanName(part.name)) \(i + 1)" : (category == .custom ? nil : cleanName(part.name))
+                } else {
+                    label = nil
+                }
+                entries.append(EntryDraft(label: label, date: i < dates.count ? dates[i] : nil))
+                perEntry.append(part.weight / Double(count))
+            }
+        }
+        // Parts worth different amounts → each entry gets its own %.
+        if let firstShare = perEntry.first, perEntry.contains(where: { abs($0 - firstShare) > 0.01 }) {
+            for i in entries.indices { entries[i].weight = perEntry[i] }
+        }
+
+        let drop = parts.map(\.dropLowest).max() ?? 0
+        let minimum = parts.map(\.minimumScore).max() ?? 0
+        return ElementDraft(
+            category: category,
+            customName: category == .custom ? baseName : nil,
+            customIcon: category == .custom ? icon(for: first) : nil,
+            weight: parts.reduce(0) { $0 + $1.weight },
+            entries: entries,
+            sourceName: baseName,
+            dropLowest: drop > 0 ? drop : nil,
+            minimumScore: minimum > 0 ? minimum : nil,
+            isBonus: first.isBonus ? true : nil)
+    }
+
+    private static func icon(for c: RawComponent) -> String {
+        if c.isBonus { return "star" }
+        switch c.kind {
+        case .project:      return "hammer"
+        case .presentation: return "person.wave.2"
+        default:
+            let n = fold(c.name)
+            if n.contains("attendance") || n.contains("participation") || n.contains("devam") { return "checklist" }
+            if n.contains("report") || n.contains("paper") || n.contains("essay") { return "doc.richtext" }
+            return "star"
+        }
     }
 
     /// ["Midterm 1", "Midterm 2"] → "Midterm".
     private static func commonName(_ names: [String]) -> String {
-        let stripped = names.map { $0.trimmingCharacters(in: .decimalDigits.union(.whitespaces)) }
+        let stripped = names.map(stripNumber)
         return Set(stripped.map(fold)).count == 1 ? stripped[0] : names[0]
+    }
+
+    private static func stripNumber(_ name: String) -> String {
+        name.trimmingCharacters(in: .decimalDigits.union(.whitespaces).union(CharacterSet(charactersIn: "#-")))
     }
 
     // MARK: - Category mapping
@@ -204,27 +249,10 @@ enum SyllabusImport {
         }
     }
 
-    /// The natural category if it's free; otherwise the closest free one.
-    private static func slot(for c: RawComponent, used: Set<GradeCategory>) -> GradeCategory? {
-        let preference: [GradeCategory]
-        switch c.kind {
-        case .midtermExam:  preference = [.midterm, .quiz, .final, .homework, .lab]
-        case .finalExam:    preference = [.final, .midterm, .homework, .lab, .quiz]
-        case .quiz:         preference = [.quiz, .homework, .lab, .midterm, .final]
-        case .homework:     preference = [.homework, .lab, .quiz, .final, .midterm]
-        case .lab:          preference = [.lab, .homework, .quiz, .final, .midterm]
-        // A term project is usually the closing assessment.
-        case .project:      preference = [.final, .homework, .lab, .quiz, .midterm]
-        case .presentation: preference = [.lab, .homework, .quiz, .final, .midterm]
-        case .other:        preference = [.homework, .lab, .quiz, .final, .midterm]
-        }
-        return preference.first { !used.contains($0) }
-    }
-
     /// "Midterm Exam", "Quizzes", "Midterm 2" under their own element need no
     /// custom label; "Research Take-Home" under Homework does.
     private static func nameMatches(_ name: String, category: GradeCategory) -> Bool {
-        let n = fold(name).trimmingCharacters(in: .decimalDigits.union(.whitespaces))
+        let n = fold(stripNumber(name))
         let c = fold(category.rawValue)
         return n.hasPrefix(c) && n.count <= c.count + 6
     }

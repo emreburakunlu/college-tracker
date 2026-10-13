@@ -31,36 +31,113 @@ extension GradeElement {
         entries.sorted { $0.order < $1.order }
     }
 
+    /// "Midterm", or the custom element's own name ("Term Project").
+    var displayName: String {
+        guard category == .custom else { return category.rawValue }
+        let name = customName?.trimmingCharacters(in: .whitespaces) ?? ""
+        return name.isEmpty ? "Custom" : name
+    }
+
+    var iconName: String { customIcon ?? category.systemImage }
+
     /// Label for an entry, e.g. "Midterm" or "Midterm 2" when there are several.
     /// Honors a user-set `customLabel` on the entry, if present.
     func label(for entry: GradeEntry) -> String {
         if let custom = entry.customLabel, !custom.isEmpty { return custom }
-        if entries.count <= 1 { return category.rawValue }
+        if entries.count <= 1 { return displayName }
         let idx = sortedEntries.firstIndex(where: { $0.persistentModelID == entry.persistentModelID }) ?? entry.order
-        return "\(category.rawValue) \(idx + 1)"
+        return "\(displayName) \(idx + 1)"
     }
 
     var hasGradedEntry: Bool {
         entries.contains(where: \.isGraded)
     }
 
-    /// Average score over graded entries (nil if none graded).
-    var average: Double? {
+    // MARK: Rules
+
+    var bonus: Bool { isBonus == true }
+
+    /// Entries carry their own % weights instead of sharing the element's.
+    var isItemized: Bool { entries.contains { ($0.weight ?? 0) > 0 } }
+
+    var dropCount: Int { isItemized ? 0 : max(dropLowest ?? 0, 0) }
+
+    /// Graded entries that count: with "drop lowest N", only the best
+    /// (entries − N) graded scores so far.
+    var countedEntries: [GradeEntry] {
         let graded = entries.filter(\.isGraded)
-        guard !graded.isEmpty else { return nil }
-        return graded.reduce(0.0) { $0 + ($1.score ?? 0) } / Double(graded.count)
+        guard dropCount > 0 else { return graded }
+        let keep = max(entries.count - dropCount, 1)
+        return Array(graded.sorted { ($0.score ?? 0) > ($1.score ?? 0) }.prefix(keep))
     }
 
-    /// Sum of every graded entry (nil if none graded) — used by `.directSum` courses.
+    /// Graded entries currently not counting because of "drop lowest".
+    var droppedEntries: [GradeEntry] {
+        let counted = Set(countedEntries.map(\.persistentModelID))
+        return entries.filter { $0.isGraded && !counted.contains($0.persistentModelID) }
+    }
+
+    /// Average over counted entries (nil if none graded). Itemized elements
+    /// weight each entry by its own %.
+    var average: Double? {
+        let counted = countedEntries
+        guard !counted.isEmpty else { return nil }
+        if isItemized {
+            let w = counted.reduce(0.0) { $0 + ($1.weight ?? 0) }
+            guard w > 0 else { return nil }
+            return counted.reduce(0.0) { $0 + ($1.score ?? 0) * ($1.weight ?? 0) } / w
+        }
+        return counted.reduce(0.0) { $0 + ($1.score ?? 0) } / Double(counted.count)
+    }
+
+    /// Sum of counted entries (nil if none graded) — used by `.directSum` courses.
     var total: Double? {
-        let graded = entries.filter(\.isGraded)
-        guard !graded.isEmpty else { return nil }
-        return graded.reduce(0.0) { $0 + ($1.score ?? 0) }
+        let counted = countedEntries
+        guard !counted.isEmpty else { return nil }
+        return counted.reduce(0.0) { $0 + ($1.score ?? 0) }
     }
 
     /// The value shown for this element, respecting its course's scoring mode.
     var displayValue: Double? {
         (course?.scoringMode ?? .weighted) == .directSum ? total : average
+    }
+
+    /// Score points and the weight they cover, for a weighted course's
+    /// current average. Itemized elements only cover their graded entries.
+    var gradedContribution: (points: Double, weight: Double)? {
+        if isItemized {
+            let counted = countedEntries
+            let w = counted.reduce(0.0) { $0 + ($1.weight ?? 0) }
+            guard w > 0 else { return nil }
+            return (counted.reduce(0.0) { $0 + ($1.score ?? 0) * ($1.weight ?? 0) }, w)
+        }
+        guard let avg = average, weight > 0 else { return nil }
+        return (avg * weight, weight)
+    }
+
+    /// Course points earned so far with everything ungraded counting 0
+    /// (nil if nothing graded).
+    var earnedPoints: Double? {
+        if isItemized {
+            let counted = countedEntries
+            guard !counted.isEmpty else { return nil }
+            return counted.reduce(0.0) { $0 + ($1.score ?? 0) * ($1.weight ?? 0) } / 100
+        }
+        return average.map { $0 * weight / 100 }
+    }
+
+    /// The share of the course (%) still open in this element.
+    var ungradedWeight: Double {
+        if isItemized {
+            return entries.filter { !$0.isGraded }.reduce(0) { $0 + ($1.weight ?? 0) }
+        }
+        return hasGradedEntry ? 0 : weight
+    }
+
+    /// Graded, but under the element's pass minimum.
+    var isBelowMinimum: Bool {
+        guard let minimum = minimumScore, minimum > 0, let value = displayValue else { return false }
+        return value < minimum
     }
 }
 
@@ -80,7 +157,11 @@ extension Course {
     var usesDirectSum: Bool { scoringMode == .directSum }
 
     var sortedElements: [GradeElement] {
-        elements.sorted { $0.category.order < $1.category.order }
+        elements.sorted {
+            $0.category.order != $1.category.order
+                ? $0.category.order < $1.category.order
+                : $0.createdAt < $1.createdAt
+        }
     }
 
     /// Total number of dated/score-bearing entries across all elements.
@@ -93,9 +174,19 @@ extension Course {
         elements.reduce(0) { $0 + $1.entries.filter(\.isGraded).count }
     }
 
-    /// Sum of every element's weight. Ideally 100. Meaningless in `.directSum`.
+    /// Sum of every element's weight, bonus excluded. Ideally 100. Meaningless in `.directSum`.
     var totalWeight: Double {
-        elements.reduce(0) { $0 + $1.weight }
+        elements.filter { !$0.bonus }.reduce(0) { $0 + $1.weight }
+    }
+
+    /// Extra-credit points earned on top of the 100%.
+    var bonusPoints: Double {
+        elements.filter(\.bonus).compactMap(\.earnedPoints).reduce(0, +)
+    }
+
+    /// Elements whose pass minimum isn't met.
+    var elementsBelowMinimum: [GradeElement] {
+        sortedElements.filter(\.isBelowMinimum)
     }
 
     var weightsAreComplete: Bool {
@@ -114,21 +205,23 @@ extension Course {
     /// `.weighted` — weighted average over elements that already have a graded
     /// entry, normalized by their combined weight (out of 100).
     /// `.directSum` — the running point total.
+    /// Bonus points are added on top, capped at 100.
     var currentAverage: Double? {
         if usesDirectSum { return directTotal }
-        let graded = elements.filter { $0.average != nil && $0.weight > 0 }
-        let w = graded.reduce(0) { $0 + $1.weight }
+        let parts = elements.filter { !$0.bonus }.compactMap(\.gradedContribution)
+        let w = parts.reduce(0) { $0 + $1.weight }
         guard w > 0 else { return nil }
-        let total = graded.reduce(0.0) { $0 + (($1.average ?? 0) * $1.weight) }
-        return total / w
+        let base = parts.reduce(0.0) { $0 + $1.points } / w
+        return bonusPoints > 0 ? min(base + bonusPoints, 100) : base
     }
 
     /// Projected grade assuming everything still ungraded contributes 0.
     var projectedGrade: Double? {
         if usesDirectSum { return directTotal }
-        let graded = elements.filter { $0.average != nil }
-        guard !graded.isEmpty else { return nil }
-        return graded.reduce(0.0) { $0 + (($1.average ?? 0) * $1.weight / 100.0) }
+        let earned = elements.compactMap(\.earnedPoints)
+        guard !earned.isEmpty else { return nil }
+        let base = elements.filter { !$0.bonus }.compactMap(\.earnedPoints).reduce(0, +)
+        return bonusPoints > 0 ? min(base + bonusPoints, 100) : base
     }
 
     var gpaPoints: Double? { letterGrade?.points }

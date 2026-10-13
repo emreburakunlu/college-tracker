@@ -77,6 +77,7 @@ enum SyllabusAI {
                 do {
                     var raw = try await ModelReader.read(text)
                     raw.components = crossChecked(raw.components, fallback: FallbackReader.read(full).components)
+                        .map { refined($0, in: full) }
                     return Result(raw: raw, readByModel: true, sourceText: full)
                 } catch {
                     failure = error
@@ -89,6 +90,25 @@ enum SyllabusAI {
         #endif
         let text = pages.joined(separator: "\n")
         return Result(raw: FallbackReader.read(text), readByModel: false, sourceText: text)
+    }
+
+    /// Fixes what the small model gets wrong most often, using the text itself:
+    ///   • "best 4 of 5" read as "drop 4" → 5 entries, drop 1;
+    ///   • a clearly named homework/quiz/lab filed as a project or "other" → its real kind.
+    static func refined(_ c: SyllabusImport.RawComponent, in text: String) -> SyllabusImport.RawComponent {
+        var c = c
+        if SyllabusImport.natural(c.kind) == nil {
+            // Only toward homework/quiz/lab: "Final Project" is still a project.
+            let guess = FallbackReader.kind(of: c.name)
+            if [.homework, .quiz, .lab].contains(guess) { c.kind = guess }
+        }
+        if let (keep, all) = FallbackReader.bestOf(near: c, in: text) {
+            c.count = all
+            c.dropLowest = all - keep
+        } else if c.dropLowest >= max(c.count, 1) {
+            c.dropLowest = 0   // can't drop everything; leave it for the person
+        }
+        return c
     }
 
     /// The model sometimes reads a component's description lines as extra
@@ -133,6 +153,12 @@ private enum ModelReader {
         var count: Int
         @Guide(description: "Dates written in the text for this component, copied exactly as they appear (e.g. 23.03.2027). Leave empty when only a week number or no date is given. Never guess.")
         var dates: [String]
+        @Guide(description: "How many of the lowest scores are dropped, e.g. 1 for 'best 3 of 4 quizzes count'. 0 if none.", .range(0...10))
+        var dropLowest: Int
+        @Guide(description: "Minimum score required in this component to pass the course, e.g. 40 for 'at least 40 on the final'. 0 if none.")
+        var minimumScore: Double
+        @Guide(description: "True only if this is bonus or extra credit added on top of the 100%.")
+        var isBonus: Bool
     }
 
     @Generable
@@ -167,7 +193,9 @@ private enum ModelReader {
             code: c.code, name: c.name, instructor: c.instructor, credits: c.credits, term: c.term,
             components: c.components.map {
                 SyllabusImport.RawComponent(name: $0.name, weight: $0.weight, kind: $0.kind.importKind,
-                                            count: $0.count, dates: $0.dates)
+                                            count: $0.count, dates: $0.dates,
+                                            dropLowest: $0.dropLowest, minimumScore: $0.minimumScore,
+                                            isBonus: $0.isBonus)
             })
     }
 }
@@ -224,10 +252,38 @@ enum FallbackReader {
                 .trimmingCharacters(in: CharacterSet(charactersIn: " :–-|()"))
             if label.count < 3, i > 0 { label = lines[i - 1] }
             guard label.count >= 3, label.count <= 60 else { continue }
-            components.append(.init(name: label, weight: weight, kind: kind(of: label), count: 1, dates: []))
+            let folded = SyllabusImport.fold(line + " " + label)
+            var component = SyllabusImport.RawComponent(name: label, weight: weight, kind: kind(of: label), count: 1, dates: [])
+            component.isBonus = folded.contains("bonus") || folded.contains("extra credit")
+            if let (keep, all) = bestOf(in: folded) {
+                component.count = all
+                component.dropLowest = all - keep
+            }
+            components.append(component)
         }
 
         return .init(code: code, name: name, instructor: "", credits: 0, term: "", components: components)
+    }
+
+    /// "best 3 of 4" / "best 3 out of 4" → (3, 4).
+    static func bestOf(in text: String) -> (keep: Int, all: Int)? {
+        let folded = SyllabusImport.fold(text)
+        guard let re = try? NSRegularExpression(pattern: #"best (\d+) (?:of|out of) (?:the )?(\d+)"#),
+              let m = re.firstMatch(in: folded, range: NSRange(folded.startIndex..., in: folded)),
+              let keep = Int((folded as NSString).substring(with: m.range(at: 1))),
+              let all = Int((folded as NSString).substring(with: m.range(at: 2))),
+              all > keep, keep > 0, all <= 20 else { return nil }
+        return (keep, all)
+    }
+
+    /// "best N of M" on a line that mentions this component.
+    static func bestOf(near c: SyllabusImport.RawComponent, in text: String) -> (keep: Int, all: Int)? {
+        let key = SyllabusImport.fold(c.name).split(separator: " ").first.map(String.init) ?? ""
+        guard key.count >= 3 else { return nil }
+        for line in text.components(separatedBy: .newlines) where SyllabusImport.fold(line).contains(key.prefix(4)) {
+            if let found = bestOf(in: line) { return found }
+        }
+        return nil
     }
 
     static func kind(of name: String) -> SyllabusImport.ComponentKind {

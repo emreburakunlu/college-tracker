@@ -23,7 +23,7 @@ struct QuickAddSheet: View {
     var preselectedCourse: Course? = nil
 
     @State private var courseID: PersistentIdentifier?
-    @State private var category: GradeCategory?
+    @State private var elementID: PersistentIdentifier?
     /// nil = "New" (a fresh entry is created on save).
     @State private var entryID: PersistentIdentifier?
     @State private var input = ""
@@ -42,8 +42,8 @@ struct QuickAddSheet: View {
     private var course: Course? { courses.first { $0.persistentModelID == courseID } }
 
     private var element: GradeElement? {
-        guard let course, let category else { return nil }
-        return course.elements.first { $0.category == category }
+        guard let course, let elementID else { return nil }
+        return course.elements.first { $0.persistentModelID == elementID }
     }
 
     private var entry: GradeEntry? {
@@ -172,36 +172,48 @@ struct QuickAddSheet: View {
 
     // MARK: Element picker
 
+    /// The course's own elements, custom ones included. Up to five share the
+    /// width like the sketch; more scroll sideways.
     private var elementPicker: some View {
-        HStack(spacing: 8) {
-            ForEach(GradeCategory.allCases.sorted { $0.order < $1.order }) { cat in
-                let available = course?.elements.contains { $0.category == cat } ?? false
-                let selected = cat == category
-                Button { selectCategory(cat) } label: {
-                    VStack(spacing: 5) {
-                        Image(systemName: cat.systemImage)
-                            .font(.system(size: 19, weight: .bold))
-                            .foregroundStyle(selected ? (cat == .midterm ? Theme.white : Theme.ink) : Theme.muted)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 52)
-                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(selected ? Theme.elementColor(cat) : Theme.chip))
-                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .strokeBorder(selected ? Theme.ink : .clear, lineWidth: Theme.Border.card))
-                        Text(cat.rawValue)
-                            .font(PopFont.make(size: 11.5, weight: selected ? .heavy : .semibold))
-                            .foregroundStyle(selected ? Theme.ink : Theme.muted)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                    .opacity(available ? 1 : 0.35)
+        let elements = course?.sortedElements ?? []
+        return Group {
+            if elements.count <= 5 {
+                HStack(spacing: 8) { elementButtons(elements, fixedWidth: nil) }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) { elementButtons(elements, fixedWidth: 64) }
                 }
-                .buttonStyle(.plain)
-                .disabled(!available)
-                .accessibilityLabel(cat.rawValue)
-                .accessibilityHint(available ? "" : "This course has no \(cat.rawValue)")
-                .accessibilityAddTraits(selected ? .isSelected : [])
             }
+        }
+    }
+
+    @ViewBuilder
+    private func elementButtons(_ elements: [GradeElement], fixedWidth: CGFloat?) -> some View {
+        ForEach(elements) { el in
+            let selected = el.persistentModelID == elementID
+            let color = Theme.elementColor(el)
+            Button { selectElement(el) } label: {
+                VStack(spacing: 5) {
+                    Image(systemName: el.iconName)
+                        .font(.system(size: 19, weight: .bold))
+                        .foregroundStyle(selected ? Theme.textOn(color) : Theme.muted)
+                        .frame(maxWidth: fixedWidth == nil ? .infinity : fixedWidth)
+                        .frame(width: fixedWidth, height: 52)
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(selected ? color : Theme.chip))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(selected ? Theme.ink : .clear, lineWidth: Theme.Border.card))
+                    Text(el.displayName)
+                        .font(PopFont.make(size: 11.5, weight: selected ? .heavy : .semibold))
+                        .foregroundStyle(selected ? Theme.ink : Theme.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: fixedWidth)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(el.displayName)
+            .accessibilityAddTraits(selected ? .isSelected : [])
         }
     }
 
@@ -322,11 +334,11 @@ struct QuickAddSheet: View {
         // Prefer an element that still has something to grade.
         let pick = c.sortedElements.first { $0.entries.contains { !$0.isGraded } }
             ?? c.sortedElements.first
-        if let pick { selectCategory(pick.category) } else { category = nil; entryID = nil; input = "" }
+        if let pick { selectElement(pick) } else { elementID = nil; entryID = nil; input = "" }
     }
 
-    private func selectCategory(_ cat: GradeCategory) {
-        category = cat
+    private func selectElement(_ el: GradeElement) {
+        elementID = el.persistentModelID
         guard let element else { entryID = nil; input = ""; return }
         if let next = element.sortedEntries.first(where: { !$0.isGraded }) {
             selectEntry(next)

@@ -8,8 +8,10 @@
 //      needed = (target − earned) / (remainingWeight / 100)
 //
 //  `earned` is Σ elementAverage × weight / 100 over graded elements (the
-//  existing `projectedGrade`), and `remainingWeight` is the weight of the
-//  elements with no graded entry yet.
+//  existing `projectedGrade`, bonus included), and `remainingWeight` is the
+//  share still open: elements with no graded entry yet, plus the ungraded
+//  items of elements whose entries carry their own weights. Bonus elements
+//  never count as remaining. Pass minimums on what's left are reported too.
 //
 
 import Foundation
@@ -23,6 +25,15 @@ enum FinalCalculator {
         let remainingWeight: Double
         /// Those elements, in display order.
         let remaining: [GradeElement]
+
+        /// Remaining elements with a pass minimum the needed score doesn't
+        /// already cover ("Final ≥ 40").
+        func minimumsAbove(_ needed: Double) -> [(element: GradeElement, minimum: Double)] {
+            remaining.compactMap { el in
+                guard let m = el.minimumScore, m > 0, m > needed else { return nil }
+                return (el, m)
+            }
+        }
     }
 
     enum Outcome: Equatable {
@@ -37,8 +48,8 @@ enum FinalCalculator {
     /// nil for direct-sum courses and for courses with nothing left to grade.
     static func standing(for course: Course) -> Standing? {
         guard !course.usesDirectSum else { return nil }
-        let remaining = course.sortedElements.filter { !$0.hasGradedEntry && $0.weight > 0 }
-        let remainingWeight = remaining.reduce(0) { $0 + $1.weight }
+        let remaining = course.sortedElements.filter { !$0.bonus && $0.ungradedWeight > 0 }
+        let remainingWeight = remaining.reduce(0) { $0 + $1.ungradedWeight }
         guard remainingWeight > 0 else { return nil }
         return Standing(earned: course.projectedGrade ?? 0,
                         remainingWeight: remainingWeight,

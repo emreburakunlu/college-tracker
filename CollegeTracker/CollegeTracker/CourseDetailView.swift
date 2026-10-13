@@ -246,6 +246,12 @@ private struct FinalCalculatorCard: View {
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.ink))
             .accessibilityElement(children: .combine)
 
+            ForEach(minimumNotes, id: \.self) { note in
+                Label(note, systemImage: "exclamationmark.triangle.fill")
+                    .font(PopFont.make(size: 12.5, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
+            }
+
             Text(remainingCaption)
                 .font(PopFont.make(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.ink)
@@ -262,8 +268,20 @@ private struct FinalCalculatorCard: View {
         return onlyFinal ? "What do I need on the final?" : "What do I need on the rest?"
     }
 
+    /// "Final also needs at least 40 to pass." when that's more than the average needed.
+    private var minimumNotes: [String] {
+        let needed: Double
+        switch outcome {
+        case .needs(let v), .outOfReach(let v): needed = v
+        case .alreadyThere: needed = 0
+        }
+        return standing.minimumsAbove(needed).map {
+            "\($0.element.displayName) also needs at least \($0.minimum.trimmedString) to pass."
+        }
+    }
+
     private var remainingCaption: String {
-        let names = standing.remaining.map(\.category.rawValue).joined(separator: ", ")
+        let names = standing.remaining.map(\.displayName).joined(separator: ", ")
         return "Still to grade: \(names) · \(standing.remainingWeight.trimmedString)% of the course"
     }
 
@@ -383,19 +401,25 @@ private struct ElementRow: View {
 
     private var summary: some View {
         HStack(spacing: 12) {
-            Image(systemName: element.category.systemImage)
+            Image(systemName: element.iconName)
                 .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(element.category == .midterm ? Theme.white : Theme.ink)
+                .foregroundStyle(Theme.textOn(Theme.elementColor(element)))
                 .frame(width: 40, height: 40)
                 .background(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .fill(Theme.elementColor(element.category)))
+                    .fill(Theme.elementColor(element)))
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(element.category.rawValue)
+                Text(element.displayName)
                     .font(PopFont.make(size: 15.5, weight: .heavy))
                     .foregroundStyle(Theme.ink)
+                    .lineLimit(2)
                 Text(subtitle).popText(.caption)
+                if element.isBelowMinimum, let minimum = element.minimumScore {
+                    Label("Below the \(minimum.trimmedString) needed to pass", systemImage: "exclamationmark.triangle.fill")
+                        .font(PopFont.make(size: 12, weight: .heavy))
+                        .foregroundStyle(Theme.danger)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -424,11 +448,28 @@ private struct ElementRow: View {
         .contentShape(Rectangle())
     }
 
-    /// "30% of grade", plus the entry count when there is more than one.
+    /// "30% of grade · best 3 of 4 · min 40".
     private var subtitle: String {
-        let base = usesDirectSum ? "added to total" : "\(element.weight.trimmedString)% of grade"
+        var parts: [String]
+        if usesDirectSum {
+            parts = ["added to total"]
+        } else if element.bonus {
+            parts = ["bonus, up to +\(element.weight.trimmedString)"]
+        } else {
+            parts = ["\(element.weight.trimmedString)% of grade"]
+        }
         let count = element.entries.count
-        return count > 1 ? "\(base) · \(count) entries" : base
+        if element.dropCount > 0 {
+            parts.append("best \(max(count - element.dropCount, 1)) of \(count)")
+        } else if element.isItemized {
+            parts.append("own % per item")
+        } else if count > 1 {
+            parts.append("\(count) entries")
+        }
+        if let minimum = element.minimumScore, minimum > 0 {
+            parts.append("min \(minimum.trimmedString)")
+        }
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -502,11 +543,29 @@ struct EntryRow: View {
                 TextField(autoLabel, text: labelBinding)
                     .font(PopFont.make(size: 15, weight: .heavy))
                     .foregroundStyle(Theme.ink)
-                DatePicker("", selection: dateBinding, displayedComponents: .date)
-                    .labelsHidden()
-                    .datePickerStyle(.compact)
-                    .fixedSize()
-                    .scaleEffect(0.85, anchor: .leading)
+                HStack(spacing: 6) {
+                    if entry.dueDate != nil {
+                        DatePicker("", selection: dateBinding, displayedComponents: .date)
+                            .labelsHidden()
+                            .datePickerStyle(.compact)
+                            .fixedSize()
+                            .scaleEffect(0.85, anchor: .leading)
+                    } else {
+                        Button {
+                            entry.dueDate = Calendar.current.startOfDay(for: .now)
+                        } label: {
+                            Label("Add date", systemImage: "calendar.badge.plus")
+                                .font(PopFont.make(size: 13, weight: .semibold))
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                    if let weight = entry.weight, weight > 0 {
+                        tag("\(weight.trimmedString)%")
+                    }
+                    if isDropped {
+                        tag("dropped")
+                    }
+                }
             }
 
             Spacer()
@@ -516,11 +575,26 @@ struct EntryRow: View {
                 .multilineTextAlignment(.trailing)
                 .font(PopFont.make(size: 22, weight: .heavy))
                 .monospacedDigit()
-                .foregroundStyle(entry.isGraded ? Theme.ink : Theme.muted)
+                .foregroundStyle(entry.isGraded && !isDropped ? Theme.ink : Theme.muted)
+                .strikethrough(isDropped)
                 .frame(width: 64, height: 44)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.chip))
                 .accessibilityLabel("Score")
         }
         .contentShape(Rectangle())
+    }
+
+    /// Graded, but not counting because of "best N of M".
+    private var isDropped: Bool {
+        element.droppedEntries.contains { $0.persistentModelID == entry.persistentModelID }
+    }
+
+    private func tag(_ text: String) -> some View {
+        Text(text)
+            .font(PopFont.make(size: 11.5, weight: .heavy))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Theme.chip))
     }
 }

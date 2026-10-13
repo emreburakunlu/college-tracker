@@ -186,7 +186,17 @@ enum Theme {
         case .quiz:     return mint
         case .homework: return lilac
         case .lab:      return lemon
+        case .custom:   return lilac
         }
+    }
+
+    /// Icon tile color for a stored element: its type's color, or for a
+    /// custom element one picked from its name so it stays the same.
+    static func elementColor(_ element: GradeElement) -> Color {
+        guard element.category == .custom else { return elementColor(element.category) }
+        let palette = [lilac, mint, tangerine, lemon, grape]
+        let seed = element.displayName.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
+        return palette[seed % palette.count]
     }
 
     // MARK: Semantic color helpers

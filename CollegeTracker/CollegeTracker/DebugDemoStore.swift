@@ -73,10 +73,39 @@ enum DebugDemoStore {
         add(lab, .lab, 30, [GradeEntry(order: 0, dueDate: day(-2), score: 4, status: .done),
                             GradeEntry(order: 1, dueDate: day(8))], context)
         add(lab, .final, 45, [GradeEntry(order: 0, dueDate: day(22))], context)
+
+        addRulesCourse(to: semester, context: context)
     }
 
+    /// A course using every grading rule, to check how they look.
+    private static func addRulesCourse(to semester: Semester, context: ModelContext) {
+        let phys = Course(code: "PHYS122", name: "Electricity and Magnetism", credit: 4)
+        phys.semester = semester
+        context.insert(phys)
+        let quiz = add(phys, .quiz, 10, [80, 55, 90, 70, nil].enumerated().map {
+            GradeEntry(order: $0.offset, dueDate: day(-20 + $0.offset * 7), score: $0.element, status: $0.element == nil ? .notStarted : .done)
+        }, context)
+        quiz.dropLowest = 1
+        let hw = add(phys, .homework, 30, [(85.0, 5.0), (70, 10), (nil, 15)].enumerated().map {
+            let e = GradeEntry(order: $0.offset, dueDate: day(-14 + $0.offset * 14), score: $0.element.0, status: $0.element.0 == nil ? .notStarted : .done)
+            e.weight = $0.element.1
+            return e
+        }, context)
+        _ = hw
+        let final = add(phys, .final, 40, [GradeEntry(order: 0, dueDate: day(-1), score: 35, status: .done)], context)
+        final.minimumScore = 40
+        let project = add(phys, .custom, 20, [GradeEntry(order: 0, dueDate: day(12))], context)
+        project.customName = "Term Project"
+        project.customIcon = "hammer"
+        let bonus = add(phys, .custom, 5, [GradeEntry(order: 0, score: 100, status: .done)], context)
+        bonus.customName = "Attendance"
+        bonus.customIcon = "checklist"
+        bonus.isBonus = true
+    }
+
+    @discardableResult
     private static func add(_ course: Course, _ category: GradeCategory, _ weight: Double,
-                            _ entries: [GradeEntry], _ context: ModelContext) {
+                            _ entries: [GradeEntry], _ context: ModelContext) -> GradeElement {
         let element = GradeElement(category: category, weight: weight)
         context.insert(element)
         element.course = course
@@ -84,6 +113,7 @@ enum DebugDemoStore {
             context.insert(entry)
             entry.element = element
         }
+        return element
     }
 }
 #endif
