@@ -22,6 +22,7 @@ struct RootView: View {
     @State private var showingQuickAdd = false
     @State private var showingImport = false
     @State private var showingAddChoice = false
+    @State private var showingAssistant = false
 
     private var profile: UserProfile? { profiles.first }
 
@@ -80,6 +81,9 @@ struct RootView: View {
             .sheet(isPresented: $showingQuickAdd) {
                 QuickAddSheet()
             }
+            .sheet(isPresented: $showingAssistant) {
+                AssistantView()
+            }
             .sheet(isPresented: $showingImport) {
                 if let activeSemester { SyllabusImportView(semester: activeSemester) }
             }
@@ -129,6 +133,16 @@ struct RootView: View {
                     .minimumScaleFactor(0.7)
             }
             Spacer()
+            Button { showingAssistant = true } label: {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(Theme.white))
+                    .overlay(Circle().strokeBorder(Theme.ink, lineWidth: Theme.Border.button))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Assistant")
             Button { showingProfile = true } label: {
                 PopAvatar(profile: profile, size: 48)
             }
