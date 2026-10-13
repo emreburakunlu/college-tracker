@@ -245,15 +245,16 @@ struct PopCourseTile: View {
 
 // MARK: - Avatar
 
-/// Lemon circle with an ink ring: the photo if there is one, else initials,
+/// Lemon (or `fill`) circle with an ink ring: the photo if there is one, else initials,
 /// else a person glyph.
 struct PopAvatar: View {
     let profile: UserProfile?
     var size: CGFloat = 48
+    var fill: Color = Theme.lemon
 
     var body: some View {
         ZStack {
-            Circle().fill(Theme.lemon)
+            Circle().fill(fill)
             if let data = profile?.avatarData, let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else if let initials = profile?.initials, !initials.isEmpty {

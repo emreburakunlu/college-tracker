@@ -2,9 +2,8 @@
 //  ProfileView.swift
 //  CollegeTracker
 //
-//  The account page, opened from the avatar in the dashboard header.
-//  Shows who you are plus a quick academic snapshot, and lets you edit
-//  everything in place.
+//  The profile sheet, opened from the avatar on Home and the profile card in
+//  Settings. Edit who you are in place, plus a quick academic snapshot.
 //
 
 import SwiftUI
@@ -20,174 +19,107 @@ struct ProfileView: View {
     @Bindable var profile: UserProfile
 
     @State private var photoItem: PhotosPickerItem?
-    @State private var startYearText = ""
 
     private var cumulativeGPA: Double? { GPACalculator.cumulative(semesters) }
     private var courseCount: Int { semesters.flatMap(\.courses).count }
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                AppBackground()
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 16) {
-                        headerCard
-                        detailsCard
-                        snapshotCard
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    VStack(spacing: 12) {
+                        PopTextField(label: "Your name", placeholder: "Emre Burak Ünlü", text: $profile.name)
+                        PopTextField(label: "School", placeholder: "İztech", text: $profile.school)
+                        PopTextField(label: "Department", placeholder: "Computer Engineering", text: $profile.department)
+                        PopTextField(label: "Student ID", placeholder: "270201234", text: $profile.studentID,
+                                     capitalization: .never, keyboard: .numberPad)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 12)
-                    .padding(.bottom, 40)
+                    StartYearChips(year: $profile.startYear)
+                    snapshot
                 }
+                .padding(.horizontal, 24)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
             }
-            .navigationTitle("Profile")
+            .scrollDismissesKeyboard(.interactively)
+            .background(Theme.paper.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { save() }
-                        .fontWeight(.semibold)
+                        .font(PopFont.make(size: 16, weight: .heavy))
                 }
-            }
-            .onAppear {
-                startYearText = profile.startYear > 0 ? "\(profile.startYear)" : ""
             }
             .onChange(of: photoItem) { _, item in
                 loadPhoto(item)
             }
         }
-        .tint(Theme.accent)
+        .tint(Theme.grape)
     }
 
     // MARK: - Header
 
-    private var headerCard: some View {
-        AppCard {
-            VStack(spacing: 14) {
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    ZStack(alignment: .bottomTrailing) {
-                        AvatarView(profile: profile, size: 96)
-                        ZStack {
-                            Circle()
-                                .fill(Theme.card)
-                                .frame(width: 30, height: 30)
-                            Image(systemName: "camera.fill")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Theme.accent)
-                        }
-                        .shadow(color: Theme.shadow.opacity(0.18), radius: 3, y: 1)
+    private var header: some View {
+        HStack(alignment: .center, spacing: 16) {
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                PopAvatar(profile: profile, size: 78)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Theme.ink)
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(Theme.tangerine))
+                            .overlay(Circle().strokeBorder(Theme.ink, lineWidth: Theme.Border.button))
+                            .offset(x: 2, y: 2)
                     }
-                }
-                .buttonStyle(.plain)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Choose a profile photo")
 
-                VStack(spacing: 4) {
-                    Text(profile.hasName ? profile.name : "Add your name")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(profile.hasName ? .primary : .secondary)
-                    if !profile.subtitle.isEmpty {
-                        Text(profile.subtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    if let year = profile.yearOfStudy {
-                        Text(year)
-                            .font(.caption.weight(.medium))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(Theme.accent.opacity(0.14)))
-                            .foregroundStyle(Theme.accent)
-                            .padding(.top, 2)
-                    }
-                }
-
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Your profile")
+                    .popText(.screenTitle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 if profile.avatarData != nil {
                     Button("Remove photo") { profile.avatarData = nil }
-                        .font(.caption)
+                        .font(PopFont.make(size: 14, weight: .heavy))
                         .foregroundStyle(Theme.danger)
+                } else if let year = profile.yearOfStudy {
+                    Text(year).popText(.caption)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 24)
-            .padding(.horizontal, 18)
         }
     }
 
-    // MARK: - Editable details
+    // MARK: - Snapshot
 
-    private var detailsCard: some View {
-        AppCard {
-            VStack(spacing: 0) {
-                cardTitle("Details")
-                Divider()
-                field("Name", "Emre Burak Ünlü", text: $profile.name,
-                      capitalization: .words)
-                Divider().padding(.leading, 18)
-                field("School", "İztech", text: $profile.school,
-                      capitalization: .words)
-                Divider().padding(.leading, 18)
-                field("Department", "Computer Engineering", text: $profile.department,
-                      capitalization: .words)
-                Divider().padding(.leading, 18)
-                field("Student ID", "270201234", text: $profile.studentID,
-                      capitalization: .never)
-                Divider().padding(.leading, 18)
-                field("Start year", "2024", text: $startYearText,
-                      capitalization: .never, keyboard: .numberPad)
+    private var snapshot: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PopSectionLabel(title: "Academic snapshot")
+            HStack(spacing: 10) {
+                tile(cumulativeGPA?.gpaString ?? "–", "GPA", Theme.grape, Theme.white)
+                tile(GPACalculator.gradedCredits(semesters).trimmedString, "Credits", Theme.mint, Theme.ink)
+                tile("\(courseCount)", "Courses", Theme.lemon, Theme.ink)
+                tile("\(semesters.count)", "Terms", Theme.lilac, Theme.ink)
             }
         }
     }
 
-    // MARK: - Read-only snapshot
-
-    private var snapshotCard: some View {
-        AppCard {
-            VStack(spacing: 0) {
-                cardTitle("Academic Snapshot")
-                Divider()
-                HStack(spacing: 0) {
-                    InfoPill(title: "GPA", value: cumulativeGPA?.gpaString ?? "—")
-                    Divider().frame(height: 28)
-                    InfoPill(title: "Credits",
-                             value: GPACalculator.gradedCredits(semesters).trimmedString)
-                    Divider().frame(height: 28)
-                    InfoPill(title: "Courses", value: "\(courseCount)")
-                    Divider().frame(height: 28)
-                    InfoPill(title: "Terms", value: "\(semesters.count)")
-                }
-                .padding(.vertical, 16)
-            }
+    private func tile(_ value: String, _ label: String, _ fill: Color, _ text: Color) -> some View {
+        VStack(spacing: 0) {
+            Text(value)
+                .font(PopFont.make(size: 20, weight: .heavy))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(label).font(PopFont.make(size: 11.5, weight: .semibold))
         }
-    }
-
-    // MARK: - Building blocks
-
-    private func cardTitle(_ text: String) -> some View {
-        HStack {
-            Text(text).font(.headline)
-            Spacer()
-        }
-        .padding(18)
-    }
-
-    private func field(_ label: String,
-                       _ placeholder: String,
-                       text: Binding<String>,
-                       capitalization: TextInputAutocapitalization,
-                       keyboard: UIKeyboardType = .default) -> some View {
-        HStack {
-            Text(label)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(width: 104, alignment: .leading)
-            TextField(placeholder, text: text)
-                .font(.subheadline.weight(.medium))
-                .multilineTextAlignment(.trailing)
-                .textInputAutocapitalization(capitalization)
-                .autocorrectionDisabled()
-                .keyboardType(keyboard)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 13)
+        .foregroundStyle(text)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).fill(fill))
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Actions
@@ -210,9 +142,54 @@ struct ProfileView: View {
         profile.school     = profile.school.trimmingCharacters(in: .whitespaces)
         profile.department = profile.department.trimmingCharacters(in: .whitespaces)
         profile.studentID  = profile.studentID.trimmingCharacters(in: .whitespaces)
-        profile.startYear  = Int(startYearText.trimmingCharacters(in: .whitespaces)) ?? 0
         try? context.save()
         dismiss()
+    }
+}
+
+// MARK: - Start year chips
+
+/// "STARTED IN" — the last few years as chips; the chosen one is mint.
+/// Tapping the chosen year again clears it. Used here and in onboarding.
+struct StartYearChips: View {
+    @Binding var year: Int
+
+    private var years: [Int] {
+        let now = Calendar.current.component(.year, from: .now)
+        var list = Array((now - 4)...now)
+        // Keep an older saved year visible rather than silently hiding it.
+        if year > 0, !list.contains(year) { list.insert(year, at: 0) }
+        return list
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("STARTED IN")
+                .font(PopFont.make(size: 13, weight: .heavy))
+                .tracking(13 * 0.04)
+                .foregroundStyle(Theme.muted)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(years, id: \.self) { y in
+                        let selected = y == year
+                        Button { year = selected ? 0 : y } label: {
+                            Text(String(y))
+                                .font(PopFont.make(size: 16, weight: .heavy))
+                                .foregroundStyle(selected ? Theme.ink : Theme.muted)
+                                .frame(width: 70, height: 44)
+                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(selected ? Theme.mint : Theme.chip))
+                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(selected ? Theme.ink : .clear, lineWidth: Theme.Border.card))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Started in \(y)")
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                .padding(.vertical, 1)
+            }
+        }
     }
 }
 

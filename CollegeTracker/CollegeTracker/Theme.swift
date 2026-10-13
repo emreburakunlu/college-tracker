@@ -163,7 +163,12 @@ enum Theme {
     /// Text color that keeps 4.5:1 contrast on a given accent fill.
     /// Grape is the only accent dark enough to need white.
     static func onAccent(_ index: Int) -> Color {
-        courseAccent(index) == grape ? white : ink
+        textOn(courseAccent(index))
+    }
+
+    /// Ink on every Pop fill except the two dark ones (grape, danger).
+    static func textOn(_ fill: Color) -> Color {
+        fill == grape || fill == danger ? white : ink
     }
 
     /// A course's place in the accent cycle: its position in its semester,

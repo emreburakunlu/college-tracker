@@ -11,11 +11,19 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct MainTabView: View {
     @State private var selectedTab: PopTab = .home
     /// Tabs currently showing a screen that hides the bar (see PopTabBarHiddenKey).
     @State private var barHiddenTabs: Set<PopTab> = []
+
+    // Inputs to the exam reminders, so they are rebuilt whenever one changes.
+    @Query(sort: \Semester.order) private var semesters: [Semester]
+    @Query private var entries: [GradeEntry]
+    @AppStorage(AppSettingsKey.remindersEnabled) private var remindersEnabled = false
+    @AppStorage(AppSettingsKey.reminderLeadDays) private var reminderLeadDays = 1
+    @State private var today: Date = .now
 
     init() {
         // Navigation bars are UIKit under the hood, so they need the palette
@@ -68,6 +76,18 @@ struct MainTabView: View {
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .background(Theme.paper.ignoresSafeArea())
         .tint(Theme.grape)
+        .tracksToday($today)
+        .task(id: reminderSignature) {
+            await ExamReminders.reschedule(UpcomingFeed.items(in: semesters, today: today))
+        }
+    }
+
+    /// Changes whenever the set of reminders to schedule would change.
+    private var reminderSignature: String {
+        guard remindersEnabled else { return "off" }
+        let items = UpcomingFeed.items(in: semesters, today: today)
+        let keys = items.map { "\($0.id.hashValue):\($0.dueDate.timeIntervalSince1970)" }
+        return "\(reminderLeadDays)|\(entries.count)|" + keys.joined(separator: ",")
     }
 
     @ViewBuilder
