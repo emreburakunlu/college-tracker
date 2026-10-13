@@ -199,6 +199,8 @@ struct PopGradeBadge: View {
     var fill: Color = Theme.lemon
     var foreground: Color = Theme.ink
     var size: CGFloat = 42
+    /// Ink ring, for a badge sitting on a colored card.
+    var bordered = false
 
     var body: some View {
         Text(grade?.rawValue ?? "–")
@@ -206,6 +208,7 @@ struct PopGradeBadge: View {
             .foregroundStyle(foreground)
             .frame(width: size, height: size)
             .background(Circle().fill(fill))
+            .overlay(Circle().strokeBorder(bordered ? Theme.ink : .clear, lineWidth: Theme.Border.button))
             .accessibilityLabel(grade.map { "Grade \($0.rawValue)" } ?? "No grade yet")
     }
 }
@@ -290,6 +293,21 @@ enum PopTab: Int, CaseIterable, Identifiable {
         case .semesters: return "graduationcap"
         case .settings:  return "gearshape"
         }
+    }
+}
+
+/// Pushed screens whose sketch has no tab bar (the course page) set this so
+/// MainTabView hides the bar while they are on screen.
+struct PopTabBarHiddenKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
+extension View {
+    func popTabBarHidden(_ hidden: Bool = true) -> some View {
+        preference(key: PopTabBarHiddenKey.self, value: hidden)
     }
 }
 

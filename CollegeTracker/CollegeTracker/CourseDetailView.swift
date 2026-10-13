@@ -2,230 +2,398 @@
 //  CourseDetailView.swift
 //  CollegeTracker
 //
-//  Card-based course detail: header stats + per-element cards with
-//  progress bar and entry rows.
+//  Course page — tilted header card, "Average so far" / "If final = 0",
+//  the final calculator, and one row per grade element that expands into
+//  its inline-editable entries. Sketch: PopCourse.dc.html.
 //
 
 import SwiftUI
 import SwiftData
 
 struct CourseDetailView: View {
-    @Environment(\.modelContext) private var context
     @Bindable var course: Course
 
     @State private var showingEditCourse = false
+    /// Elements whose entries are showing.
+    @State private var expanded: Set<PersistentIdentifier> = []
+
+    private var accentIndex: Int { Theme.accentIndex(of: course) }
 
     var body: some View {
-        ZStack {
-            AppBackground()
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    courseHeaderCard
-                    if course.elements.isEmpty {
-                        emptyElementsCard
-                    } else {
-                        ForEach(course.sortedElements) { element in
-                            elementCard(element)
-                        }
-                    }
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 14) {
+                header
+                    .padding(.vertical, 4)
+                statCards
+                if !course.usesDirectSum && !course.elements.isEmpty && !course.weightsAreComplete {
+                    weightWarning
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 40)
+                if let standing = FinalCalculator.standing(for: course) {
+                    FinalCalculatorCard(standing: standing)
+                }
+                elementsSection
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
-        .navigationTitle(course.displayCode)
+        .scrollDismissesKeyboard(.interactively)
+        .background(Theme.paper.ignoresSafeArea())
+        // The system bar stays (with its back button) rather than a custom
+        // one: hiding it turns off the edge swipe-back gesture.
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showingEditCourse = true } label: {
-                    Image(systemName: "slider.horizontal.3")
-                }
+                Button("Edit course") { showingEditCourse = true }
+                    .font(PopFont.make(size: 14, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
             }
         }
+        .popTabBarHidden()
         .sheet(isPresented: $showingEditCourse) { CourseFormView(course: course) }
     }
 
     // MARK: - Header card
 
-    private var courseHeaderCard: some View {
-        AppCard {
-            VStack(spacing: 0) {
-                HStack(alignment: .top, spacing: 14) {
-                    IconTile(systemImage: "books.vertical.fill", size: 56)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(course.name.isEmpty ? course.code : course.name)
-                            .font(.title3.weight(.semibold))
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: 10) {
-                            if !course.instructor.isEmpty {
-                                Label(course.instructor, systemImage: "person")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            Label("\(course.credit.trimmedString) credits", systemImage: "number")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer()
-                    LetterBadge(grade: course.letterGrade)
-                }
-                .padding(18)
-
-                Divider()
-
-                HStack(spacing: 0) {
-                    if course.usesDirectSum {
-                        statCell(
-                            label: "Points",
-                            value: course.directTotal?.trimmedString ?? "—",
-                            color: course.directTotal.map(Theme.scoreColor) ?? Theme.neutral
-                        )
-                        Divider().frame(height: 36)
-                        statCell(
-                            label: "Graded",
-                            value: "\(course.gradedEntryCount)/\(course.entryCount)",
-                            color: .secondary
-                        )
-                        Divider().frame(height: 36)
-                        statCell(
-                            label: "Scoring",
-                            value: "Sum",
-                            color: Theme.accent
-                        )
-                    } else {
-                        statCell(
-                            label: "Current Avg",
-                            value: course.currentAverage.map { "\($0.trimmedString)%" } ?? "—",
-                            color: course.currentAverage.map(Theme.scoreColor) ?? Theme.neutral
-                        )
-                        Divider().frame(height: 36)
-                        statCell(
-                            label: "Projected",
-                            value: course.projectedGrade.map { "\($0.trimmedString)%" } ?? "—",
-                            color: .secondary
-                        )
-                        Divider().frame(height: 36)
-                        statCell(
-                            label: "Weight",
-                            value: "\(course.totalWeight.trimmedString)%",
-                            color: course.weightsAreComplete ? Theme.success : Theme.warning
-                        )
+    private var header: some View {
+        let text = Theme.onAccent(accentIndex)
+        return PopHeroCard(fill: Theme.courseAccent(accentIndex), tilt: Theme.Tilt.courseHeader) {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(overline)
+                        .font(PopFont.make(size: 13, weight: .heavy))
+                        .tracking(13 * 0.08)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Text(course.name.isEmpty ? course.displayCode : course.name)
+                        .font(PopFont.make(size: 28, weight: .heavy))
+                        .tracking(28 * -0.02)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !course.instructor.isEmpty {
+                        Text(course.instructor)
+                            .font(PopFont.make(size: 13.5, weight: .semibold))
+                            .lineLimit(1)
                     }
                 }
-                .padding(.vertical, 14)
+                .foregroundStyle(text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                PopGradeBadge(grade: course.letterGrade, fill: Theme.white,
+                              size: 68, bordered: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "CENG212 · 3 CREDITS"
+    private var overline: String {
+        let credits = "\(course.credit.trimmedString) CREDIT\(course.credit == 1 ? "" : "S")"
+        return course.code.isEmpty ? credits : "\(course.code.uppercased()) · \(credits)"
+    }
+
+    // MARK: - Stat cards
+
+    private var statCards: some View {
+        HStack(spacing: 10) {
+            if course.usesDirectSum {
+                statCard(title: "Points so far",
+                         value: course.directTotal?.trimmedString ?? "—")
+                statCard(title: "Graded",
+                         value: "\(course.gradedEntryCount)/\(course.entryCount)")
+            } else {
+                statCard(title: "Average so far",
+                         value: course.currentAverage.map { "\($0.trimmedString)%" } ?? "—")
+                statCard(title: "If final = 0",
+                         value: course.projectedGrade?.trimmedString ?? "—")
             }
         }
     }
 
-    private func statCell(label: String, value: String, color: Color) -> some View {
-        VStack(spacing: 4) {
-            Text(value)
-                .font(.title3.weight(.bold).monospacedDigit())
-                .foregroundStyle(color)
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    // MARK: - Empty elements
-
-    private var emptyElementsCard: some View {
-        AppCard {
-            VStack(spacing: 14) {
-                Image(systemName: "plus.circle")
-                    .font(.system(size: 36))
-                    .foregroundStyle(Theme.accent)
-                Text("No grade elements yet")
-                    .font(.headline)
-                Text("Tap the slider icon to add Finals, Midterms, Quizzes and more.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                Button("Add Elements") { showingEditCourse = true }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
+    private func statCard(title: String, value: String) -> some View {
+        PopCard {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).popText(.caption)
+                Text(value)
+                    .font(PopFont.make(size: 32, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
-            .frame(maxWidth: .infinity)
-            .padding(32)
+            .padding(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
         }
+        .accessibilityElement(children: .combine)
     }
 
-    // MARK: - Element card
+    private var weightWarning: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 15, weight: .bold))
+            Text("Weights add up to \(course.totalWeight.trimmedString)%, not 100%. Edit the course to fix them.")
+                .font(PopTextStyle.meta.font)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.lemonTint))
+    }
+
+    // MARK: - Elements
 
     @ViewBuilder
-    private func elementCard(_ element: GradeElement) -> some View {
-        AppCard {
-            VStack(spacing: 0) {
-                // Header row
-                HStack(spacing: 12) {
-                    IconTile(systemImage: element.category.systemImage, size: 38)
-                    Text(element.category.rawValue)
-                        .font(.headline)
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 2) {
-                        if let value = element.displayValue {
-                            // Raw point totals don't sit on the 0–100 scale, so
-                            // grading them with the score colour ramp would mislead.
-                            Text(course.usesDirectSum ? value.trimmedString : "\(value.trimmedString)%")
-                                .font(.title3.weight(.bold).monospacedDigit())
-                                .foregroundStyle(course.usesDirectSum
-                                                 ? Theme.accent
-                                                 : Theme.scoreColor(value))
-                        } else {
-                            Text("—")
-                                .font(.title3.weight(.bold))
-                                .foregroundStyle(.secondary)
-                        }
-                        Text(course.usesDirectSum
-                             ? "added to total"
-                             : "\(element.weight.trimmedString)% of grade")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
+    private var elementsSection: some View {
+        if course.elements.isEmpty {
+            PopCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("No grade elements yet").popText(.cardTitle)
+                    Text("Add the Final, Midterms, Quizzes and the rest this course is graded on.")
+                        .popText(.caption)
+                    Button("Add elements") { showingEditCourse = true }
+                        .buttonStyle(.popPill)
+                        .padding(.top, 4)
                 }
                 .padding(16)
-
-                // Progress bar
-                if let avg = element.average, !course.usesDirectSum {
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Theme.neutral.opacity(0.16))
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Theme.scoreColor(avg).opacity(0.65),
-                                                 Theme.scoreColor(avg)],
-                                        startPoint: .leading, endPoint: .trailing)
-                                )
-                                .frame(width: geo.size.width * min(avg / 100.0, 1.0))
-                                .animation(.easeInOut(duration: 0.5), value: avg)
-                        }
-                    }
-                    .frame(height: 6)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 14)
+            }
+        } else {
+            VStack(spacing: 8) {
+                ForEach(course.sortedElements) { element in
+                    ElementRow(element: element,
+                               usesDirectSum: course.usesDirectSum,
+                               isExpanded: expansionBinding(for: element))
                 }
+            }
+        }
+    }
 
-                Divider()
+    private func expansionBinding(for element: GradeElement) -> Binding<Bool> {
+        Binding(
+            get: { expanded.contains(element.persistentModelID) },
+            set: { open in
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                    if open { expanded.insert(element.persistentModelID) }
+                    else { expanded.remove(element.persistentModelID) }
+                }
+            }
+        )
+    }
+}
 
-                // Entries
+// MARK: - Final calculator
+
+private struct FinalCalculatorCard: View {
+    let standing: FinalCalculator.Standing
+    @State private var target: Double = 70
+
+    private static let step: Double = 5
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).popText(.cardTitle)
+
+            HStack(spacing: 10) {
+                Text("I want an average of")
+                    .font(PopFont.make(size: 13.5, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                Spacer(minLength: 0)
+                stepper
+            }
+
+            HStack(alignment: .firstTextBaseline) {
+                Text(resultLabel)
+                    .font(PopFont.make(size: 13.5, weight: .semibold))
+                Spacer()
+                Text(resultValue)
+                    .font(PopFont.make(size: 26, weight: .heavy))
+                    .foregroundStyle(Theme.lemon)
+            }
+            .foregroundStyle(Theme.white)
+            .padding(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.ink))
+            .accessibilityElement(children: .combine)
+
+            Text(remainingCaption)
+                .font(PopFont.make(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+        }
+        .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.lemon))
+    }
+
+    /// The sketch's question when only the final is left; otherwise it asks
+    /// about everything still ungraded.
+    private var title: String {
+        let onlyFinal = standing.remaining.count == 1 && standing.remaining[0].category == .final
+        return onlyFinal ? "What do I need on the final?" : "What do I need on the rest?"
+    }
+
+    private var remainingCaption: String {
+        let names = standing.remaining.map(\.category.rawValue).joined(separator: ", ")
+        return "Still to grade: \(names) · \(standing.remainingWeight.trimmedString)% of the course"
+    }
+
+    private var outcome: FinalCalculator.Outcome {
+        FinalCalculator.outcome(target: target, standing: standing)
+    }
+
+    private var resultLabel: String {
+        switch outcome {
+        case .needs:        return "Score needed"
+        case .alreadyThere: return "Already secured"
+        case .outOfReach:   return "Out of reach — needs"
+        }
+    }
+
+    private var resultValue: String {
+        switch outcome {
+        case .needs(let v):      return String(format: "%.1f", v)
+        case .alreadyThere:      return "✓"
+        case .outOfReach(let v): return String(format: "%.1f", v)
+        }
+    }
+
+    private var stepper: some View {
+        HStack(spacing: 4) {
+            stepButton(symbol: "minus", label: "Lower target") {
+                target = max(0, target - Self.step)
+            }
+            Text("\(Int(target))%")
+                .font(PopFont.make(size: 17, weight: .heavy))
+                .foregroundStyle(Theme.ink)
+                .monospacedDigit()
+                .frame(minWidth: 48)
+            stepButton(symbol: "plus", label: "Raise target") {
+                target = min(100, target + Self.step)
+            }
+        }
+        .padding(.horizontal, 2)
+        .background(Capsule().fill(Theme.white))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Target average")
+        .accessibilityValue("\(Int(target)) percent")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: target = min(100, target + Self.step)
+            case .decrement: target = max(0, target - Self.step)
+            @unknown default: break
+            }
+        }
+    }
+
+    /// 30 pt ink circle inside a 44 pt tap target.
+    private func stepButton(symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .heavy))
+                .foregroundStyle(Theme.white)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(Theme.ink))
+                .frame(width: 40, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+// MARK: - Element row
+
+/// One grade element: icon tile, name, weight, and its value (or "Add
+/// score"). Tapping it reveals the element's entries for inline editing.
+private struct ElementRow: View {
+    let element: GradeElement
+    let usesDirectSum: Bool
+    @Binding var isExpanded: Bool
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button { isExpanded.toggle() } label: { summary }
+                .buttonStyle(.plain)
+                .accessibilityHint(isExpanded ? "Hides the entries" : "Shows the entries to edit")
+
+            if isExpanded {
+                Rectangle().fill(Theme.hairline).frame(height: 1.5)
                 VStack(spacing: 0) {
                     ForEach(element.sortedEntries) { entry in
                         EntryRow(entry: entry, element: element)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 13)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
                         if entry.persistentModelID != element.sortedEntries.last?.persistentModelID {
-                            Divider().padding(.leading, 56)
+                            Rectangle().fill(Theme.hairline).frame(height: 1)
+                                .padding(.leading, 54)
                         }
                     }
+                    if element.entries.isEmpty {
+                        Text("No entries — add some from Edit course.")
+                            .popText(.caption)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                    }
                 }
+                .transition(.opacity)
             }
         }
+        .background(shape.fill(Theme.white))
+        .overlay(
+            shape.strokeBorder(Theme.ink,
+                               style: StrokeStyle(lineWidth: Theme.Border.card,
+                                                  dash: element.hasGradedEntry ? [] : [6, 4]))
+        )
+        .clipShape(shape)
+    }
+
+    private var summary: some View {
+        HStack(spacing: 12) {
+            Image(systemName: element.category.systemImage)
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(element.category == .midterm ? Theme.white : Theme.ink)
+                .frame(width: 40, height: 40)
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(Theme.elementColor(element.category)))
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(element.category.rawValue)
+                    .font(PopFont.make(size: 15.5, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
+                Text(subtitle).popText(.caption)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let value = element.displayValue {
+                Text(value.trimmedString)
+                    .font(PopFont.make(size: 22, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .monospacedDigit()
+            } else {
+                Text("Add score")
+                    .font(PopFont.make(size: 12.5, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Theme.lemon))
+            }
+
+            Image(systemName: "chevron.down")
+                .font(.system(size: 12, weight: .heavy))
+                .foregroundStyle(Theme.muted)
+                .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                .accessibilityHidden(true)
+        }
+        .padding(EdgeInsets(top: 9, leading: 14, bottom: 9, trailing: 14))
+        .frame(minHeight: 58)
+        .contentShape(Rectangle())
+    }
+
+    /// "30% of grade", plus the entry count when there is more than one.
+    private var subtitle: String {
+        let base = usesDirectSum ? "added to total" : "\(element.weight.trimmedString)% of grade"
+        let count = element.entries.count
+        return count > 1 ? "\(base) · \(count) entries" : base
     }
 }
 
@@ -276,7 +444,7 @@ struct EntryRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Menu {
                 Picker("Status", selection: Binding(
                     get: { entry.status },
@@ -288,33 +456,35 @@ struct EntryRow: View {
                 }
             } label: {
                 Image(systemName: entry.status.systemImage)
-                    .font(.system(size: 20))
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(Theme.statusColor(entry.status))
-                    .frame(width: 26)
+                    .frame(width: 28, height: 44)
             }
             .menuStyle(.borderlessButton)
+            .accessibilityLabel("Status: \(entry.status.rawValue)")
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 TextField(autoLabel, text: labelBinding)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.primary)
+                    .font(PopFont.make(size: 15, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
                 DatePicker("", selection: dateBinding, displayedComponents: .date)
                     .labelsHidden()
                     .datePickerStyle(.compact)
                     .fixedSize()
-                    .scaleEffect(0.9, anchor: .leading)
+                    .scaleEffect(0.85, anchor: .leading)
             }
 
             Spacer()
 
-            TextField("—", text: scoreBinding)
+            TextField("–", text: scoreBinding)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
-                .font(.title3.weight(.bold).monospacedDigit())
-                .foregroundStyle(entry.isGraded
-                    ? Theme.scoreColor(entry.score ?? 0)
-                    : .secondary)
-                .frame(width: 64)
+                .font(PopFont.make(size: 22, weight: .heavy))
+                .monospacedDigit()
+                .foregroundStyle(entry.isGraded ? Theme.ink : Theme.muted)
+                .frame(width: 64, height: 44)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.chip))
+                .accessibilityLabel("Score")
         }
         .contentShape(Rectangle())
     }

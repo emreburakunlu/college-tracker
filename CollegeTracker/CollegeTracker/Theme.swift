@@ -166,6 +166,24 @@ enum Theme {
         courseAccent(index) == grape ? white : ink
     }
 
+    /// A course's place in the accent cycle: its position in its semester,
+    /// so it keeps the same color on Home and on its own page.
+    static func accentIndex(of course: Course) -> Int {
+        guard let semester = course.semester else { return 0 }
+        return semester.sortedCourses.firstIndex { $0.persistentModelID == course.persistentModelID } ?? 0
+    }
+
+    /// Icon tile color per grade element (DESIGN.md: Midterm grape, Homework lilac).
+    static func elementColor(_ category: GradeCategory) -> Color {
+        switch category {
+        case .final:    return tangerine
+        case .midterm:  return grape
+        case .quiz:     return mint
+        case .homework: return lilac
+        case .lab:      return lemon
+        }
+    }
+
     // MARK: Semantic color helpers (used by legacy screens too)
 
     static func gpaColor(_ gpa: Double) -> Color {

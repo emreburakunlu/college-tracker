@@ -14,6 +14,8 @@ import SwiftUI
 
 struct MainTabView: View {
     @State private var selectedTab: PopTab = .home
+    /// Tabs currently showing a screen that hides the bar (see PopTabBarHiddenKey).
+    @State private var barHiddenTabs: Set<PopTab> = []
 
     init() {
         // Navigation bars are UIKit under the hood, so they need the palette
@@ -38,20 +40,29 @@ struct MainTabView: View {
 
             ZStack {
                 ForEach(PopTab.allCases) { tab in
+                    let tabLift = barHiddenTabs.contains(tab) ? 0 : lift
                     content(for: tab)
-                        .contentMargins(.bottom, lift + 12, for: .scrollContent)
-                        .environment(\.popTabBarLift, lift)
+                        .contentMargins(.bottom, tabLift + 12, for: .scrollContent)
+                        .environment(\.popTabBarLift, tabLift)
+                        .onPreferenceChange(PopTabBarHiddenKey.self) { hidden in
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                if hidden { barHiddenTabs.insert(tab) } else { barHiddenTabs.remove(tab) }
+                            }
+                        }
                         .opacity(selectedTab == tab ? 1 : 0)
                         .allowsHitTesting(selectedTab == tab)
                         .accessibilityHidden(selectedTab != tab)
                 }
             }
             .overlay(alignment: .bottom) {
-                // Measured from the screen edge, not the safe area: on a
-                // home-indicator phone this pulls the bar 8 pt into it.
-                PopTabBar(selection: $selectedTab)
-                    .padding(.horizontal, Theme.TabBar.sideInset)
-                    .padding(.bottom, Theme.TabBar.bottomInset - geo.safeAreaInsets.bottom)
+                if !barHiddenTabs.contains(selectedTab) {
+                    // Measured from the screen edge, not the safe area: on a
+                    // home-indicator phone this pulls the bar 8 pt into it.
+                    PopTabBar(selection: $selectedTab)
+                        .padding(.horizontal, Theme.TabBar.sideInset)
+                        .padding(.bottom, Theme.TabBar.bottomInset - geo.safeAreaInsets.bottom)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
