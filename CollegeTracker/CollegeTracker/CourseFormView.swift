@@ -143,6 +143,8 @@ struct CourseFormView: View {
                     Text("Enter the final letter grade yourself once the course is finalized. GPA is calculated from this letter.")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.paper.ignoresSafeArea())
             .navigationTitle(isEditing ? "Edit Course" : "New Course")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -157,6 +159,7 @@ struct CourseFormView: View {
             }
             .onAppear(perform: load)
         }
+        .tint(Theme.grape)
     }
 
     // MARK: Element section

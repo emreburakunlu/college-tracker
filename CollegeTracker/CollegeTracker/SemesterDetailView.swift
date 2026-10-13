@@ -2,7 +2,8 @@
 //  SemesterDetailView.swift
 //  CollegeTracker
 //
-//  Card-based semester detail view.
+//  One semester: GPA hero with credits and graded count, the "active
+//  semester" switch, and its courses.
 //
 
 import SwiftUI
@@ -15,6 +16,10 @@ struct SemesterDetailView: View {
 
     @State private var showingAddCourse    = false
     @State private var showingEditSemester = false
+    @State private var pendingDelete: Course?
+
+    private var isActive: Bool { semester.isActive == true }
+    private var gradedCount: Int { semester.courses.filter { $0.letterGrade != nil }.count }
 
     private func setActive() {
         for s in allSemesters { s.isActive = false }
@@ -23,21 +28,20 @@ struct SemesterDetailView: View {
     }
 
     var body: some View {
-        ZStack {
-            AppBackground()
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    activeToggleCard
-                    summaryCard
-                    coursesSection
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 40)
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(semester.name)
+                    .popText(.screenTitle)
+                    .accessibilityAddTraits(.isHeader)
+                hero.padding(.vertical, 2)
+                activeCard
+                coursesSection
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 4)
         }
-        .navigationTitle(semester.name)
-        .navigationBarTitleDisplayMode(.large)
+        .background(Theme.paper.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -48,220 +52,115 @@ struct SemesterDetailView: View {
                         Label("Rename Semester", systemImage: "pencil")
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 16, weight: .heavy))
+                        .foregroundStyle(Theme.ink)
                 }
+                .accessibilityLabel("More")
             }
         }
         .navigationDestination(for: Course.self) { CourseDetailView(course: $0) }
         .sheet(isPresented: $showingAddCourse)    { CourseFormView(semester: semester) }
         .sheet(isPresented: $showingEditSemester) { SemesterFormView(semester: semester) }
-    }
-
-    private var activeToggleCard: some View {
-        Button(action: setActive) {
-            AppCard {
-                HStack(spacing: 12) {
-                    let isActive = semester.isActive == true
-                    ZStack {
-                        Circle()
-                            .fill(isActive ? Theme.success.opacity(0.16) : Theme.neutral.opacity(0.14))
-                            .frame(width: 36, height: 36)
-                        Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
-                            .font(.title3)
-                            .foregroundStyle(isActive ? Theme.success : Theme.neutral)
-                    }
-                    Text(isActive ? "Active Semester" : "Set as Active Semester")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(isActive ? Theme.success : .primary)
-                    Spacer()
-                }
-                .padding(16)
-                .animation(.easeInOut(duration: 0.2), value: semester.isActive)
+        .confirmationDialog("Delete \(pendingDelete?.displayCode ?? "course")?",
+                            isPresented: Binding(get: { pendingDelete != nil },
+                                                 set: { if !$0 { pendingDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let pendingDelete { context.delete(pendingDelete) }
+                pendingDelete = nil
             }
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Summary card
-
-    private var summaryCard: some View {
-        AppCard {
-            VStack(spacing: 0) {
-                HStack(alignment: .top, spacing: 0) {
-                    MetricRing(
-                        fraction:  (semester.gpa ?? 0) / 4.0,
-                        label:     "Semester GPA",
-                        valueText: semester.gpa?.gpaString ?? "—",
-                        color:     semester.gpa.map(Theme.gpaColor) ?? Theme.neutral
-                    )
-                    Divider()
-                    MetricRing(
-                        fraction:  min(semester.totalCredits / 30.0, 1.0),
-                        label:     "Credits",
-                        valueText: semester.totalCredits.trimmedString,
-                        color:     Theme.ringCredits
-                    )
-                    Divider()
-                    let gradedCount = semester.courses.filter { $0.letterGrade != nil }.count
-                    MetricRing(
-                        fraction:  Double(gradedCount) / Double(max(semester.courses.count, 1)),
-                        label:     "Graded",
-                        valueText: "\(gradedCount)/\(semester.courses.count)",
-                        color:     Theme.ringTerm
-                    )
-                }
-
-                if semester.gpa != nil {
-                    Divider()
-                    HStack(spacing: 0) {
-                        InfoPill(title: "Courses",    value: "\(semester.courses.count)")
-                        Divider().frame(height: 28)
-                        InfoPill(title: "Graded Cr.", value: semester.gradedCredits.trimmedString)
-                        Divider().frame(height: 28)
-                        InfoPill(title: "Scale",      value: "4.0")
-                    }
-                    .padding(.vertical, 14)
-                }
-            }
+        } message: {
+            Text("All of its grades are deleted too.")
         }
     }
 
-    // MARK: - Courses section
+    // MARK: - Hero
+
+    private var hero: some View {
+        PopHeroCard(fill: Theme.mint, tilt: Theme.Tilt.courseHeader) {
+            HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Semester GPA").font(PopTextStyle.meta.font)
+                    Text(semester.gpa?.gpaString ?? "–")
+                        .font(PopFont.make(size: 54, weight: .heavy))
+                        .tracking(54 * -0.03)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 6) {
+                    stat(semester.totalCredits.trimmedString, "credits")
+                    stat("\(gradedCount)/\(semester.courses.count)", "graded")
+                }
+            }
+            .foregroundStyle(Theme.ink)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Semester GPA \(semester.gpa?.gpaString ?? "not available"), \(semester.totalCredits.trimmedString) credits, \(gradedCount) of \(semester.courses.count) graded")
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(value).font(PopFont.make(size: 22, weight: .heavy))
+            Text(label).font(PopTextStyle.caption.font)
+        }
+    }
+
+    // MARK: - Active switch
+
+    private var activeCard: some View {
+        PopCard {
+            Toggle(isOn: Binding(get: { isActive }, set: { if $0 { setActive() } })) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Active semester").font(PopFont.make(size: 15, weight: .heavy)).foregroundStyle(Theme.ink)
+                    Text(isActive ? "Shown on Home and used for quick add"
+                                  : "Turn on to show it on Home")
+                        .popText(.caption)
+                }
+            }
+            .toggleStyle(.pop)
+            // Turning one semester off without picking another isn't a state
+            // the app has, so the switch only turns on.
+            .disabled(isActive)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+        }
+    }
+
+    // MARK: - Courses
 
     private var coursesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Courses")
-                    .font(.title3.weight(.bold))
-                Spacer()
-                Button { showingAddCourse = true } label: {
-                    Image(systemName: "plus.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(Theme.accent)
-                }
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            PopSectionHeader(title: "Courses", actionTitle: "Add course", action: { showingAddCourse = true })
 
             if semester.courses.isEmpty {
-                AppCard {
-                    VStack(spacing: 12) {
-                        Image(systemName: "books.vertical")
-                            .font(.system(size: 34))
-                            .foregroundStyle(Theme.accent)
-                        Text("No courses yet")
-                            .font(.headline)
-                        Text("Tap + to add a course to this semester")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                Button { showingAddCourse = true } label: {
+                    PopCard {
+                        HStack(spacing: 12) {
+                            Image(systemName: "books.vertical")
+                                .font(.system(size: 22, weight: .bold))
+                                .foregroundStyle(Theme.ink)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("No courses yet").popText(.cardTitle)
+                                Text("Tap to add a course to this semester.").popText(.caption)
+                            }
+                        }
+                        .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(32)
                 }
+                .buttonStyle(.plain)
             } else {
-                ForEach(semester.sortedCourses) { course in
+                ForEach(Array(semester.sortedCourses.enumerated()), id: \.element.id) { index, course in
                     NavigationLink(value: course) {
-                        CourseCard(course: course)
+                        PopCourseRow(course: course, accentIndex: index)
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button(role: .destructive) {
-                            context.delete(course)
-                        } label: {
+                        Button(role: .destructive) { pendingDelete = course } label: {
                             Label("Delete Course", systemImage: "trash")
                         }
                     }
                 }
             }
-        }
-    }
-}
-
-// MARK: - Course card
-
-struct CourseCard: View {
-    let course: Course
-
-    var body: some View {
-        AppCard {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        .fill(
-                            LinearGradient(colors: [Theme.accent.opacity(0.22),
-                                                    Theme.accent2.opacity(0.14)],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing)
-                        )
-                        .frame(width: 52, height: 52)
-                    VStack(spacing: 1) {
-                        ForEach(course.badgeLines, id: \.self) { line in
-                            Text(line)
-                        }
-                    }
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(Theme.accent)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .padding(.horizontal, 4)
-                    .frame(width: 52, height: 52)
-                }
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(course.name.isEmpty ? course.code : course.name)
-                        .font(.headline)
-                        .lineLimit(1)
-                    HStack(spacing: 6) {
-                        if !course.code.isEmpty && !course.name.isEmpty {
-                            Text(course.code)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.secondary)
-                        }
-                        if !course.instructor.isEmpty {
-                            Text("·").foregroundStyle(.tertiary)
-                            Text(course.instructor)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                    }
-                    HStack(spacing: 6) {
-                        Text("\(course.credit.trimmedString) cr")
-                            .font(.caption2.weight(.medium))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Theme.accent.opacity(0.12)))
-                            .foregroundStyle(Theme.accent)
-                        if let avg = course.currentAverage {
-                            Text(course.usesDirectSum
-                                 ? "\(avg.trimmedString) pts"
-                                 : "avg \(avg.trimmedString)%")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-
-                Spacer()
-
-                VStack(alignment: .trailing, spacing: 6) {
-                    if let grade = course.letterGrade {
-                        LetterBadge(grade: grade)
-                    } else if let avg = course.currentAverage {
-                        Text(String(format: "%.1f", avg))
-                            .font(.subheadline.weight(.bold).monospacedDigit())
-                            .foregroundStyle(Theme.scoreColor(avg))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .fill(Theme.scoreColor(avg).opacity(0.12))
-                            )
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .padding(16)
         }
     }
 }

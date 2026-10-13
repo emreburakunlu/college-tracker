@@ -227,7 +227,7 @@ struct RootView: View {
                 } else {
                     ForEach(Array(semester.sortedCourses.enumerated()), id: \.element.id) { index, course in
                         NavigationLink(value: course) {
-                            HomeCourseRow(course: course, accentIndex: index)
+                            PopCourseRow(course: course, accentIndex: index)
                         }
                         .buttonStyle(.plain)
                     }
@@ -344,44 +344,5 @@ struct UpcomingCard: View {
         let course = item.course
         if course.code.isEmpty || course.name.isEmpty { return course.displayCode }
         return "\(course.code) · \(course.name)"
-    }
-}
-
-// MARK: - Course row
-
-private struct HomeCourseRow: View {
-    let course: Course
-    let accentIndex: Int
-
-    var body: some View {
-        PopCard {
-            HStack(spacing: 12) {
-                PopCourseTile(course: course,
-                              fill: Theme.courseAccent(accentIndex),
-                              foreground: Theme.onAccent(accentIndex))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(course.name.isEmpty ? course.displayCode : course.name)
-                        .popText(.cardTitle)
-                        .lineLimit(1)
-                    Text(meta).popText(.caption).lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                PopGradeBadge(grade: course.letterGrade,
-                              fill: Theme.courseAccent(accentIndex),
-                              foreground: Theme.onAccent(accentIndex))
-            }
-            .padding(EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14))
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// "3 credits · avg 72%", "4 credits · 84 pts", or a nudge when nothing
-    /// is graded yet.
-    private var meta: String {
-        let credits = "\(course.credit.trimmedString) credit\(course.credit == 1 ? "" : "s")"
-        guard let avg = course.currentAverage else { return "\(credits) · tap to see grades" }
-        return course.usesDirectSum
-            ? "\(credits) · \(avg.trimmedString) pts"
-            : "\(credits) · avg \(avg.trimmedString)%"
     }
 }

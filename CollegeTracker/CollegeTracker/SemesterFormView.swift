@@ -26,6 +26,8 @@ struct SemesterFormView: View {
                         .textInputAutocapitalization(.words)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.paper.ignoresSafeArea())
             .navigationTitle(isEditing ? "Edit Semester" : "New Semester")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -39,6 +41,7 @@ struct SemesterFormView: View {
             }
             .onAppear { if let semester { name = semester.name } }
         }
+        .tint(Theme.grape)
     }
 
     private func save() {
