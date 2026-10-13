@@ -24,6 +24,7 @@ struct MainTabView: View {
     @AppStorage(AppSettingsKey.remindersEnabled) private var remindersEnabled = false
     @AppStorage(AppSettingsKey.reminderLeadDays) private var reminderLeadDays = 1
     @State private var today: Date = .now
+    @Bindable private var reveal = GradeRevealCenter.shared
 
     init() {
         // Navigation bars are UIKit under the hood, so they need the palette
@@ -77,6 +78,14 @@ struct MainTabView: View {
         .background(Theme.paper.ignoresSafeArea())
         .tint(Theme.grape)
         .tracksToday($today)
+        .fullScreenCover(item: $reveal.course) { GradeRevealView(course: $0) }
+        #if DEBUG
+        // Launch with `-revealDemo CENG214` to open the grade reveal for that course.
+        .task {
+            guard let code = UserDefaults.standard.string(forKey: "revealDemo") else { return }
+            reveal.course = semesters.flatMap(\.courses).first { $0.code == code }
+        }
+        #endif
         .task(id: reminderSignature) {
             await ExamReminders.reschedule(UpcomingFeed.items(in: semesters, today: today))
         }

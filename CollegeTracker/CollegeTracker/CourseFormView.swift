@@ -284,6 +284,7 @@ struct CourseFormView: View {
     private func save() {
         let credit = Double(creditText.replacingOccurrences(of: ",", with: ".")) ?? 0
         let letterRaw = hasLetter ? letter.rawValue : nil
+        let previousLetter = course?.letterGradeRaw
 
         let target: Course
         if let course {
@@ -307,6 +308,7 @@ struct CourseFormView: View {
         }
 
         reconcileElements(on: target)
+        GradeRevealCenter.shared.gradeSaved(on: target, previous: previousLetter)
         dismiss()
     }
 

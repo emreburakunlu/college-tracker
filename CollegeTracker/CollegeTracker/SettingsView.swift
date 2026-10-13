@@ -143,7 +143,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Toggle(isOn: $celebrations) {
                         settingLabel("Confetti & haptics",
-                                     caption: "When a letter grade is saved, and on key taps")
+                                     caption: "Grade reveal when a letter grade is saved, and haptics")
                     }
                     .toggleStyle(.pop)
                 }
