@@ -13,12 +13,11 @@ struct CourseDetailView: View {
     @Environment(\.modelContext) private var context
     @Bindable var course: Course
 
-    @State private var editingEntry: GradeEntry?
     @State private var showingEditCourse = false
 
     var body: some View {
         ZStack {
-            Theme.background.ignoresSafeArea()
+            AppBackground()
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
                     courseHeaderCard
@@ -44,7 +43,6 @@ struct CourseDetailView: View {
                 }
             }
         }
-        .sheet(item: $editingEntry)       { entry in EntryFormView(entry: entry) }
         .sheet(isPresented: $showingEditCourse) { CourseFormView(course: course) }
     }
 
@@ -54,14 +52,7 @@ struct CourseDetailView: View {
         AppCard {
             VStack(spacing: 0) {
                 HStack(alignment: .top, spacing: 14) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Theme.accent.opacity(0.12))
-                            .frame(width: 56, height: 56)
-                        Image(systemName: "books.vertical.fill")
-                            .font(.system(size: 22))
-                            .foregroundStyle(Theme.accent)
-                    }
+                    IconTile(systemImage: "books.vertical.fill", size: 56)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(course.name.isEmpty ? course.code : course.name)
                             .font(.title3.weight(.semibold))
@@ -86,23 +77,43 @@ struct CourseDetailView: View {
                 Divider()
 
                 HStack(spacing: 0) {
-                    statCell(
-                        label: "Current Avg",
-                        value: course.currentAverage.map { "\($0.trimmedString)%" } ?? "—",
-                        color: course.currentAverage.map(Theme.scoreColor) ?? .secondary
-                    )
-                    Divider().frame(height: 36)
-                    statCell(
-                        label: "Projected",
-                        value: course.projectedGrade.map { "\($0.trimmedString)%" } ?? "—",
-                        color: .secondary
-                    )
-                    Divider().frame(height: 36)
-                    statCell(
-                        label: "Weight",
-                        value: "\(course.totalWeight.trimmedString)%",
-                        color: course.weightsAreComplete ? .green : .orange
-                    )
+                    if course.usesDirectSum {
+                        statCell(
+                            label: "Points",
+                            value: course.directTotal?.trimmedString ?? "—",
+                            color: course.directTotal.map(Theme.scoreColor) ?? Theme.neutral
+                        )
+                        Divider().frame(height: 36)
+                        statCell(
+                            label: "Graded",
+                            value: "\(course.gradedEntryCount)/\(course.entryCount)",
+                            color: .secondary
+                        )
+                        Divider().frame(height: 36)
+                        statCell(
+                            label: "Scoring",
+                            value: "Sum",
+                            color: Theme.accent
+                        )
+                    } else {
+                        statCell(
+                            label: "Current Avg",
+                            value: course.currentAverage.map { "\($0.trimmedString)%" } ?? "—",
+                            color: course.currentAverage.map(Theme.scoreColor) ?? Theme.neutral
+                        )
+                        Divider().frame(height: 36)
+                        statCell(
+                            label: "Projected",
+                            value: course.projectedGrade.map { "\($0.trimmedString)%" } ?? "—",
+                            color: .secondary
+                        )
+                        Divider().frame(height: 36)
+                        statCell(
+                            label: "Weight",
+                            value: "\(course.totalWeight.trimmedString)%",
+                            color: course.weightsAreComplete ? Theme.success : Theme.warning
+                        )
+                    }
                 }
                 .padding(.vertical, 14)
             }
@@ -152,28 +163,27 @@ struct CourseDetailView: View {
             VStack(spacing: 0) {
                 // Header row
                 HStack(spacing: 12) {
-                    ZStack {
-                        Circle()
-                            .fill(Theme.accent.opacity(0.12))
-                            .frame(width: 36, height: 36)
-                        Image(systemName: element.category.systemImage)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                    }
+                    IconTile(systemImage: element.category.systemImage, size: 38)
                     Text(element.category.rawValue)
                         .font(.headline)
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        if let avg = element.average {
-                            Text("\(avg.trimmedString)%")
+                        if let value = element.displayValue {
+                            // Raw point totals don't sit on the 0–100 scale, so
+                            // grading them with the score colour ramp would mislead.
+                            Text(course.usesDirectSum ? value.trimmedString : "\(value.trimmedString)%")
                                 .font(.title3.weight(.bold).monospacedDigit())
-                                .foregroundStyle(Theme.scoreColor(avg))
+                                .foregroundStyle(course.usesDirectSum
+                                                 ? Theme.accent
+                                                 : Theme.scoreColor(value))
                         } else {
                             Text("—")
                                 .font(.title3.weight(.bold))
                                 .foregroundStyle(.secondary)
                         }
-                        Text("\(element.weight.trimmedString)% of grade")
+                        Text(course.usesDirectSum
+                             ? "added to total"
+                             : "\(element.weight.trimmedString)% of grade")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -181,17 +191,24 @@ struct CourseDetailView: View {
                 .padding(16)
 
                 // Progress bar
-                if let avg = element.average {
+                if let avg = element.average, !course.usesDirectSum {
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            Rectangle().fill(Theme.accent.opacity(0.10))
-                            Rectangle()
-                                .fill(Theme.scoreColor(avg).opacity(0.6))
+                            Capsule().fill(Theme.neutral.opacity(0.16))
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [Theme.scoreColor(avg).opacity(0.65),
+                                                 Theme.scoreColor(avg)],
+                                        startPoint: .leading, endPoint: .trailing)
+                                )
                                 .frame(width: geo.size.width * min(avg / 100.0, 1.0))
                                 .animation(.easeInOut(duration: 0.5), value: avg)
                         }
                     }
-                    .frame(height: 3)
+                    .frame(height: 6)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 14)
                 }
 
                 Divider()
@@ -199,12 +216,9 @@ struct CourseDetailView: View {
                 // Entries
                 VStack(spacing: 0) {
                     ForEach(element.sortedEntries) { entry in
-                        Button { editingEntry = entry } label: {
-                            EntryRow(label: element.label(for: entry), entry: entry)
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 13)
-                        }
-                        .buttonStyle(.plain)
+                        EntryRow(entry: entry, element: element)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 13)
                         if entry.persistentModelID != element.sortedEntries.last?.persistentModelID {
                             Divider().padding(.leading, 56)
                         }
@@ -217,40 +231,90 @@ struct CourseDetailView: View {
 
 // MARK: - Entry row
 
+/// Fully inline-editable row: tapping the score, name, date, or status
+/// edits it in place — no separate page.
 struct EntryRow: View {
-    let label: String
-    let entry: GradeEntry
+    @Bindable var entry: GradeEntry
+    let element: GradeElement
+
+    /// The auto-generated label ("Midterm 2") used when the entry has no custom name.
+    private var autoLabel: String { element.label(for: entry) }
+
+    /// Shows the resolved label as real (full-opacity) text rather than a
+    /// greyed-out placeholder. Typing the auto label back clears the override.
+    private var labelBinding: Binding<String> {
+        Binding(
+            get: { entry.customLabel ?? autoLabel },
+            set: { newValue in
+                let trimmed = newValue.trimmingCharacters(in: .whitespaces)
+                entry.customLabel = (trimmed.isEmpty || trimmed == autoLabel) ? nil : newValue
+            }
+        )
+    }
+
+    private var scoreBinding: Binding<String> {
+        Binding(
+            get: { entry.score.map(\.trimmedString) ?? "" },
+            set: { newValue in
+                let cleaned = newValue.replacingOccurrences(of: ",", with: ".")
+                if cleaned.isEmpty {
+                    entry.score = nil
+                } else if let v = Double(cleaned) {
+                    // Direct-sum courses use raw point values that need no 0–100 cap.
+                    let ceiling = (element.course?.usesDirectSum ?? false) ? 1000.0 : 100.0
+                    entry.score = max(0, min(ceiling, v))
+                }
+            }
+        )
+    }
+
+    private var dateBinding: Binding<Date> {
+        Binding(
+            get: { entry.dueDate ?? .now },
+            set: { entry.dueDate = Calendar.current.startOfDay(for: $0) }
+        )
+    }
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: entry.status.systemImage)
-                .font(.system(size: 20))
-                .foregroundStyle(Theme.statusColor(entry.status))
-                .frame(width: 26)
+            Menu {
+                Picker("Status", selection: Binding(
+                    get: { entry.status },
+                    set: { entry.status = $0 }
+                )) {
+                    ForEach(StudyStatus.allCases) { s in
+                        Label(s.rawValue, systemImage: s.systemImage).tag(s)
+                    }
+                }
+            } label: {
+                Image(systemName: entry.status.systemImage)
+                    .font(.system(size: 20))
+                    .foregroundStyle(Theme.statusColor(entry.status))
+                    .frame(width: 26)
+            }
+            .menuStyle(.borderlessButton)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(label)
+                TextField(autoLabel, text: labelBinding)
                     .font(.subheadline.weight(.medium))
-                if let due = entry.dueDate {
-                    Label(due.formatted(date: .abbreviated, time: .omitted),
-                          systemImage: "calendar")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
+                    .foregroundStyle(.primary)
+                DatePicker("", selection: dateBinding, displayedComponents: .date)
+                    .labelsHidden()
+                    .datePickerStyle(.compact)
+                    .fixedSize()
+                    .scaleEffect(0.9, anchor: .leading)
             }
 
             Spacer()
 
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(entry.score.map { "\($0.trimmedString)" } ?? "—")
-                    .font(.title3.weight(.bold).monospacedDigit())
-                    .foregroundStyle(entry.isGraded
-                        ? Theme.scoreColor(entry.score ?? 0)
-                        : .secondary)
-                Text("/100")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
+            TextField("—", text: scoreBinding)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .font(.title3.weight(.bold).monospacedDigit())
+                .foregroundStyle(entry.isGraded
+                    ? Theme.scoreColor(entry.score ?? 0)
+                    : .secondary)
+                .frame(width: 64)
         }
         .contentShape(Rectangle())
     }

@@ -32,7 +32,9 @@ extension GradeElement {
     }
 
     /// Label for an entry, e.g. "Midterm" or "Midterm 2" when there are several.
+    /// Honors a user-set `customLabel` on the entry, if present.
     func label(for entry: GradeEntry) -> String {
+        if let custom = entry.customLabel, !custom.isEmpty { return custom }
         if entries.count <= 1 { return category.rawValue }
         let idx = sortedEntries.firstIndex(where: { $0.persistentModelID == entry.persistentModelID }) ?? entry.order
         return "\(category.rawValue) \(idx + 1)"
@@ -48,6 +50,18 @@ extension GradeElement {
         guard !graded.isEmpty else { return nil }
         return graded.reduce(0.0) { $0 + ($1.score ?? 0) } / Double(graded.count)
     }
+
+    /// Sum of every graded entry (nil if none graded) — used by `.directSum` courses.
+    var total: Double? {
+        let graded = entries.filter(\.isGraded)
+        guard !graded.isEmpty else { return nil }
+        return graded.reduce(0.0) { $0 + ($1.score ?? 0) }
+    }
+
+    /// The value shown for this element, respecting its course's scoring mode.
+    var displayValue: Double? {
+        (course?.scoringMode ?? .weighted) == .directSum ? total : average
+    }
 }
 
 // MARK: - Course helpers
@@ -58,6 +72,13 @@ extension Course {
         set { letterGradeRaw = newValue?.rawValue }
     }
 
+    var scoringMode: ScoringMode {
+        get { scoringModeRaw.flatMap { ScoringMode(rawValue: $0) } ?? .weighted }
+        set { scoringModeRaw = newValue.rawValue }
+    }
+
+    var usesDirectSum: Bool { scoringMode == .directSum }
+
     var sortedElements: [GradeElement] {
         elements.sorted { $0.category.order < $1.category.order }
     }
@@ -67,18 +88,34 @@ extension Course {
         elements.reduce(0) { $0 + $1.entries.count }
     }
 
-    /// Sum of every element's weight. Ideally 100.
+    /// How many of those entries already have a score.
+    var gradedEntryCount: Int {
+        elements.reduce(0) { $0 + $1.entries.filter(\.isGraded).count }
+    }
+
+    /// Sum of every element's weight. Ideally 100. Meaningless in `.directSum`.
     var totalWeight: Double {
         elements.reduce(0) { $0 + $1.weight }
     }
 
     var weightsAreComplete: Bool {
-        abs(totalWeight - 100) < 0.01
+        usesDirectSum || abs(totalWeight - 100) < 0.01
     }
 
-    /// Weighted average over elements that already have at least one graded entry,
-    /// normalized by their combined weight. Reflects current standing out of 100.
+    /// Every score added together, as `.directSum` courses are graded.
+    var directTotal: Double? {
+        let totals = elements.compactMap(\.total)
+        guard !totals.isEmpty else { return nil }
+        return totals.reduce(0, +)
+    }
+
+    /// Current standing.
+    ///
+    /// `.weighted` — weighted average over elements that already have a graded
+    /// entry, normalized by their combined weight (out of 100).
+    /// `.directSum` — the running point total.
     var currentAverage: Double? {
+        if usesDirectSum { return directTotal }
         let graded = elements.filter { $0.average != nil && $0.weight > 0 }
         let w = graded.reduce(0) { $0 + $1.weight }
         guard w > 0 else { return nil }
@@ -86,8 +123,9 @@ extension Course {
         return total / w
     }
 
-    /// Projected grade out of 100 assuming ungraded weight contributes 0.
+    /// Projected grade assuming everything still ungraded contributes 0.
     var projectedGrade: Double? {
+        if usesDirectSum { return directTotal }
         let graded = elements.filter { $0.average != nil }
         guard !graded.isEmpty else { return nil }
         return graded.reduce(0.0) { $0 + (($1.average ?? 0) * $1.weight / 100.0) }
@@ -96,10 +134,23 @@ extension Course {
     var gpaPoints: Double? { letterGrade?.points }
 
     var countsTowardGPA: Bool {
-        letterGrade != nil && credit > 0
+        guard let letterGrade, !letterGrade.isPassFail else { return false }
+        return credit > 0
     }
 
     var displayCode: String { code.isEmpty ? name : code }
+
+    /// The course code split into its letter prefix and its number
+    /// ("CENG218" → ["CENG", "218"]) so the whole code fits inside a square
+    /// badge on two lines instead of being truncated to "CENG2".
+    var badgeLines: [String] {
+        let code = displayCode.trimmingCharacters(in: .whitespaces)
+        guard !code.isEmpty else { return [] }
+        let letters = code.prefix { $0.isLetter }
+        let rest = code.dropFirst(letters.count).trimmingCharacters(in: .whitespaces)
+        guard !letters.isEmpty, !rest.isEmpty else { return [code] }
+        return [String(letters), rest]
+    }
 }
 
 // MARK: - Semester helpers

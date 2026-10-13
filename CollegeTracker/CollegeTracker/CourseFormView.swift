@@ -41,10 +41,12 @@ struct CourseFormView: View {
     @State private var instructor = ""
     @State private var hasLetter = false
     @State private var letter: LetterGrade = .aa
+    @State private var scoringMode: ScoringMode = .weighted
     @State private var drafts: [ElementDraft] = []
     @State private var loaded = false
 
     private var isEditing: Bool { course != nil }
+    private var usesDirectSum: Bool { scoringMode == .directSum }
 
     private var remainingCategories: [GradeCategory] {
         GradeCategory.allCases
@@ -71,6 +73,20 @@ struct CourseFormView: View {
                         .textInputAutocapitalization(.words)
                 }
 
+                Section {
+                    Picker("Scoring", selection: $scoringMode.animation()) {
+                        ForEach(ScoringMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                } header: {
+                    Text("How This Course Is Graded")
+                } footer: {
+                    Text(scoringMode.explanation)
+                }
+
                 ForEach($drafts) { $draft in
                     elementSection($draft)
                 }
@@ -92,19 +108,19 @@ struct CourseFormView: View {
                     }
                 }
 
-                if !drafts.isEmpty {
+                if !drafts.isEmpty && !usesDirectSum {
                     Section {
                         HStack {
                             Text("Total weight")
                             Spacer()
                             Text("\(totalWeight.trimmedString)%")
                                 .font(.headline.monospacedDigit())
-                                .foregroundStyle(abs(totalWeight - 100) < 0.01 ? .green : .orange)
+                                .foregroundStyle(abs(totalWeight - 100) < 0.01 ? Theme.success : Theme.warning)
                         }
                     } footer: {
                         if abs(totalWeight - 100) >= 0.01 {
                             Text("Element weights add up to \(totalWeight.trimmedString)%. They should total 100%.")
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Theme.warning)
                         }
                     }
                 }
@@ -114,7 +130,10 @@ struct CourseFormView: View {
                     if hasLetter {
                         Picker("Letter grade", selection: $letter) {
                             ForEach(LetterGrade.allCases) { g in
-                                Text("\(g.rawValue)  (\(g.points.gpaString))").tag(g)
+                                Text(g.isPassFail
+                                     ? "\(g.rawValue)  (pass/fail)"
+                                     : "\(g.rawValue)  (\(g.points.gpaString))")
+                                    .tag(g)
                             }
                         }
                     }
@@ -150,11 +169,17 @@ struct CourseFormView: View {
                 Label(cat.rawValue, systemImage: cat.systemImage)
                     .font(.headline)
                 Spacer()
-                TextField("0", text: draft.weightText)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 56)
-                Text("%").foregroundStyle(.secondary)
+                if usesDirectSum {
+                    Text("scores added up")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    TextField("0", text: draft.weightText)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 56)
+                    Text("%").foregroundStyle(.secondary)
+                }
             }
 
             ForEach(Array(draft.wrappedValue.entries.enumerated()), id: \.element.id) { index, _ in
@@ -199,7 +224,7 @@ struct CourseFormView: View {
                         drafts[idx].entries.remove(at: index)
                     }
                 } label: {
-                    Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+                    Image(systemName: "minus.circle.fill").foregroundStyle(Theme.danger)
                 }
                 .buttonStyle(.plain)
             }
@@ -234,6 +259,7 @@ struct CourseFormView: View {
         name = course.name
         creditText = course.credit.trimmedString
         instructor = course.instructor
+        scoringMode = course.scoringMode
         if let lg = course.letterGrade {
             hasLetter = true
             letter = lg
@@ -263,13 +289,15 @@ struct CourseFormView: View {
             course.credit = credit
             course.instructor = instructor.trimmingCharacters(in: .whitespaces)
             course.letterGradeRaw = letterRaw
+            course.scoringMode = scoringMode
             target = course
         } else {
             let new = Course(code: code.trimmingCharacters(in: .whitespaces),
                              name: name.trimmingCharacters(in: .whitespaces),
                              credit: credit,
                              instructor: instructor.trimmingCharacters(in: .whitespaces),
-                             letterGradeRaw: letterRaw)
+                             letterGradeRaw: letterRaw,
+                             scoringMode: scoringMode)
             new.semester = semester
             context.insert(new)
             target = new

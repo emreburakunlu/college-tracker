@@ -16,7 +16,7 @@ struct SemestersView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Theme.background.ignoresSafeArea()
+                AppBackground()
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 12) {
                         if semesters.isEmpty {
@@ -98,12 +98,12 @@ struct SemesterCard: View {
                             ForEach(Array(gradedCourses)) { c in
                                 Text(c.letterGrade?.rawValue ?? "")
                                     .font(.caption2.weight(.bold))
-                                    .foregroundStyle(c.letterGrade.map(Theme.letterColor) ?? .secondary)
+                                    .foregroundStyle(c.letterGrade.map(Theme.letterColor) ?? Theme.neutral)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
                                     .background(
                                         RoundedRectangle(cornerRadius: 5)
-                                            .fill((c.letterGrade.map(Theme.letterColor) ?? Color.secondary).opacity(0.12))
+                                            .fill((c.letterGrade.map(Theme.letterColor) ?? Theme.neutral).opacity(0.12))
                                     )
                             }
                             let total = semester.courses.filter { $0.letterGrade != nil }.count

@@ -78,6 +78,36 @@ enum StudyStatus: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// How a course's overall score is computed from its elements.
+///
+/// Most courses use `weighted`: each element has a percentage weight and the
+/// element's average is scaled by it. Some instructors instead hand out points
+/// that already carry their own weight (e.g. Logic Design: HW out of 5, each
+/// lab out of 4, final out of 45) — those courses use `directSum`, where every
+/// score is simply added up.
+enum ScoringMode: String, Codable, CaseIterable, Identifiable {
+    case weighted  = "Weighted"
+    case directSum = "Direct Sum"
+
+    var id: String { rawValue }
+
+    var explanation: String {
+        switch self {
+        case .weighted:
+            return "Each element has a % weight. The element average is scaled by its weight and the weights should total 100%."
+        case .directSum:
+            return "Every score is added together as-is. Use this when the instructor's points already include their weight (e.g. a final out of 45)."
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .weighted:  return "percent"
+        case .directSum: return "plus.forwardslash.minus"
+        }
+    }
+}
+
 /// İztech 4.0 letter-grade scale (manual entry).
 enum LetterGrade: String, Codable, CaseIterable, Identifiable {
     case aa = "AA"
@@ -90,6 +120,8 @@ enum LetterGrade: String, Codable, CaseIterable, Identifiable {
     case fd = "FD"
     case ff = "FF"
     case na = "NA"
+    /// Satisfactory — pass/fail courses (HIST, TURK). Carries no GPA points.
+    case s  = "S"
 
     var id: String { rawValue }
 
@@ -105,6 +137,7 @@ enum LetterGrade: String, Codable, CaseIterable, Identifiable {
         case .fd: return 0.5
         case .ff: return 0.0
         case .na: return 0.0
+        case .s:  return 0.0
         }
     }
 
@@ -114,6 +147,9 @@ enum LetterGrade: String, Codable, CaseIterable, Identifiable {
         default: return false
         }
     }
+
+    /// Pass/fail grades are recorded but never averaged into the GPA.
+    var isPassFail: Bool { self == .s }
 }
 
 // MARK: - Models
@@ -145,6 +181,8 @@ final class Course {
     var instructor: String
     /// Manually entered letter grade (raw value of `LetterGrade`); nil = not graded yet.
     var letterGradeRaw: String?
+    /// Raw value of `ScoringMode`; nil = `.weighted` (the default for older data).
+    var scoringModeRaw: String?
     var createdAt: Date
 
     var semester: Semester?
@@ -156,12 +194,14 @@ final class Course {
          name: String,
          credit: Double,
          instructor: String = "",
-         letterGradeRaw: String? = nil) {
+         letterGradeRaw: String? = nil,
+         scoringMode: ScoringMode = .weighted) {
         self.code = code
         self.name = name
         self.credit = credit
         self.instructor = instructor
         self.letterGradeRaw = letterGradeRaw
+        self.scoringModeRaw = scoringMode.rawValue
         self.createdAt = .now
         self.elements = []
     }
@@ -196,17 +236,22 @@ final class GradeEntry {
     var score: Double?
     var statusRaw: String
     var createdAt: Date
+    /// User-overridden display name (e.g. renaming "Midterm 2" to "Final Project").
+    /// nil = fall back to the element's auto-generated label.
+    var customLabel: String?
 
     var element: GradeElement?
 
     init(order: Int,
          dueDate: Date? = nil,
          score: Double? = nil,
-         status: StudyStatus = .notStarted) {
+         status: StudyStatus = .notStarted,
+         customLabel: String? = nil) {
         self.order = order
         self.dueDate = dueDate
         self.score = score
         self.statusRaw = status.rawValue
         self.createdAt = .now
+        self.customLabel = customLabel
     }
 }

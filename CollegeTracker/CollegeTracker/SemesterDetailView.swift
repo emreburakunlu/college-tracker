@@ -24,7 +24,7 @@ struct SemesterDetailView: View {
 
     var body: some View {
         ZStack {
-            Theme.background.ignoresSafeArea()
+            AppBackground()
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
                     activeToggleCard
@@ -61,17 +61,18 @@ struct SemesterDetailView: View {
         Button(action: setActive) {
             AppCard {
                 HStack(spacing: 12) {
+                    let isActive = semester.isActive == true
                     ZStack {
                         Circle()
-                            .fill(semester.isActive == true ? Color.green.opacity(0.15) : Color.secondary.opacity(0.1))
+                            .fill(isActive ? Theme.success.opacity(0.16) : Theme.neutral.opacity(0.14))
                             .frame(width: 36, height: 36)
-                        Image(systemName: semester.isActive == true ? "checkmark.circle.fill" : "circle")
+                        Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
                             .font(.title3)
-                            .foregroundStyle(semester.isActive == true ? Color.green : Color.secondary)
+                            .foregroundStyle(isActive ? Theme.success : Theme.neutral)
                     }
-                    Text(semester.isActive == true ? "Active Semester" : "Set as Active Semester")
+                    Text(isActive ? "Active Semester" : "Set as Active Semester")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(semester.isActive == true ? .green : .primary)
+                        .foregroundStyle(isActive ? Theme.success : .primary)
                     Spacer()
                 }
                 .padding(16)
@@ -91,7 +92,7 @@ struct SemesterDetailView: View {
                         fraction:  (semester.gpa ?? 0) / 4.0,
                         label:     "Semester GPA",
                         valueText: semester.gpa?.gpaString ?? "—",
-                        color:     semester.gpa.map(Theme.gpaColor) ?? .secondary
+                        color:     semester.gpa.map(Theme.gpaColor) ?? Theme.neutral
                     )
                     Divider()
                     MetricRing(
@@ -183,16 +184,25 @@ struct CourseCard: View {
         AppCard {
             HStack(spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Theme.accent.opacity(0.12))
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .fill(
+                            LinearGradient(colors: [Theme.accent.opacity(0.22),
+                                                    Theme.accent2.opacity(0.14)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing)
+                        )
                         .frame(width: 52, height: 52)
-                    Text(course.code.prefix(5))
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Theme.accent)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.7)
-                        .padding(4)
+                    VStack(spacing: 1) {
+                        ForEach(course.badgeLines, id: \.self) { line in
+                            Text(line)
+                        }
+                    }
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.accent)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .padding(.horizontal, 4)
+                    .frame(width: 52, height: 52)
                 }
 
                 VStack(alignment: .leading, spacing: 5) {
@@ -221,7 +231,9 @@ struct CourseCard: View {
                             .background(Capsule().fill(Theme.accent.opacity(0.12)))
                             .foregroundStyle(Theme.accent)
                         if let avg = course.currentAverage {
-                            Text("avg \(avg.trimmedString)%")
+                            Text(course.usesDirectSum
+                                 ? "\(avg.trimmedString) pts"
+                                 : "avg \(avg.trimmedString)%")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }

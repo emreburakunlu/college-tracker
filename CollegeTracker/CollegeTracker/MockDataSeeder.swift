@@ -12,7 +12,8 @@
 //    Semester 1 — Fall 2024/25   (fully graded)
 //    Semester 2 — Spring 2024/25 (fully graded)
 //    Semester 3 — Fall 2025/26   (fully graded)
-//    Semester 4 — Spring 2025/26 (active — finals week, grades pending)
+//    Semester 4 — Spring 2025/26 (fully graded — mirrors Notion exactly,
+//                                 including real assessment dates and marks)
 //
 
 import Foundation
@@ -493,138 +494,146 @@ enum MockDataSeeder {
         ])
     }
 
-    // MARK: - Semester 4  (Spring 2025/26 — active, finals week)
-    // Courses: CENG212, CENG214, CENG216, CENG218, CENG222, HIST202, TURK202
-    // No letter grades — finals just completed or imminent.
+    // MARK: - Semester 4  (Spring 2025/26 — complete)
+    //
+    // Mirrors the Notion "Semester 4 Lectures" database exactly: course codes,
+    // names, instructors, credits, final letter grades, every assessment with
+    // its real date and mark, and the element weights taken from the Notion
+    // Grade formula:
+    //
+    //   CENG212 → Final 45% + Midterm 35% + Homework 20%
+    //   CENG214 → Final + Midterm + Homework + Lab, summed directly
+    //   CENG216 → Final 40% + Midterm 40% + Homework 20%
+    //   CENG218 → Final 35% + Midterm 45% + Homework 15% + Quiz 5%
+    //   CENG222 → Final + Midterm, summed directly
+    //   HIST202 / TURK202 → Final only (pass/fail, 0 credits)
 
     private static func buildSemester4(context: ModelContext) {
         let s = Semester(name: "Spring 2025/26", order: 4)
         context.insert(s)
 
-        // CENG212 — Concepts of Programming Languages
+        // CENG212 — Concepts of Programming Languages  → CB (2.5)
         // Instructor: Samet Tenekeci  |  3 credits
-        // Elements: Homework×2, Midterm×1, Final×1
         let ceng212 = course("CENG212", "Concepts of Programming Languages",
                              credit: 3, instructor: "Samet Tenekeci",
-                             grade: nil, context: context, semester: s)
+                             grade: .cb, context: context, semester: s)
         addElement(ceng212, .homework, weight: 20, entries: [
-            gradeEntry(score: 88, daysAgo: 115),
-            gradeEntry(score: 82, daysAgo: 85)
+            entry(score: 100, on: "2026-04-06"),
+            entry(score: 92,  on: "2026-06-15")
         ])
-        addElement(ceng212, .midterm, weight: 30, entries: [
-            gradeEntry(score: 79, daysAgo: 72)
+        addElement(ceng212, .midterm, weight: 35, entries: [
+            entry(score: 57, on: "2026-04-20")   // class avg 51.5
         ])
-        addElement(ceng212, .final, weight: 50, entries: [
-            gradeEntry(score: nil, daysAgo: 3, status: .studying)
+        addElement(ceng212, .final, weight: 45, entries: [
+            entry(score: 73, on: "2026-06-22")
         ])
 
-        // CENG214 — Logic Design
+        // CENG214 — Logic Design  → AA (4.0)
         // Instructor: Burak Galip Aslan  |  4 credits
-        // Elements: Homework×1, Lab×10, Midterm×1, Final×1
+        // Marks already carry their own weight, so they are summed directly:
+        // 5 (hw) + 36 (labs) + 8 (midterm) + 35 (final) = 84.
         let ceng214 = course("CENG214", "Logic Design",
                              credit: 4, instructor: "Burak Galip Aslan",
-                             grade: nil, context: context, semester: s)
-        addElement(ceng214, .homework, weight: 10, entries: [
-            gradeEntry(score: 91, daysAgo: 110)
+                             grade: .aa, scoring: .directSum,
+                             context: context, semester: s)
+        addElement(ceng214, .homework, weight: 0, entries: [
+            entry(score: 5, on: "2026-03-17")
         ])
-        addElement(ceng214, .lab, weight: 30, entries: [
-            gradeEntry(score: 88, daysAgo: 120),
-            gradeEntry(score: 90, daysAgo: 110),
-            gradeEntry(score: 87, daysAgo: 100),
-            gradeEntry(score: 92, daysAgo: 90),
-            gradeEntry(score: 89, daysAgo: 80),
-            gradeEntry(score: 91, daysAgo: 70),
-            gradeEntry(score: 93, daysAgo: 60),
-            gradeEntry(score: 88, daysAgo: 50),
-            gradeEntry(score: 90, daysAgo: 40),
-            gradeEntry(score: 94, daysAgo: 30)
+        addElement(ceng214, .lab, weight: 0, entries: [
+            entry(score: 4, on: "2026-03-10"),   // Lab 1
+            entry(score: 4, on: "2026-03-24"),   // Lab 2
+            entry(score: 0, on: "2026-03-31"),   // Lab 3
+            entry(score: 4, on: "2026-04-07"),   // Lab 4
+            entry(score: 4, on: "2026-04-21"),   // Lab 5
+            entry(score: 4, on: "2026-04-28"),   // Lab 6
+            entry(score: 4, on: "2026-05-05"),   // Lab 7
+            entry(score: 4, on: "2026-05-12"),   // Lab 8
+            entry(score: 4, on: "2026-06-04"),   // Lab 9
+            entry(score: 4, on: "2026-06-11")    // Lab 10
         ])
-        addElement(ceng214, .midterm, weight: 25, entries: [
-            gradeEntry(score: 86, daysAgo: 68)
+        addElement(ceng214, .midterm, weight: 0, entries: [
+            entry(score: 8, on: "2026-04-16")    // class avg 6.4
         ])
-        addElement(ceng214, .final, weight: 35, entries: [
-            gradeEntry(score: nil, daysAgo: 1, status: .studying)
+        addElement(ceng214, .final, weight: 0, entries: [
+            entry(score: 35, on: "2026-06-18")
         ])
 
-        // CENG216 — Numerical Computation
+        // CENG216 — Numerical Computation  → BA (3.5)
         // Instructor: Furkan Eren Uzyıldırım  |  3 credits
-        // Elements: Homework×4, Midterm×2, Final×1
         let ceng216 = course("CENG216", "Numerical Computation",
                              credit: 3, instructor: "Furkan Eren Uzyıldırım",
-                             grade: nil, context: context, semester: s)
+                             grade: .ba, context: context, semester: s)
         addElement(ceng216, .homework, weight: 20, entries: [
-            gradeEntry(score: 84, daysAgo: 118),
-            gradeEntry(score: 80, daysAgo: 96),
-            gradeEntry(score: 88, daysAgo: 74),
-            gradeEntry(score: 85, daysAgo: 52)
+            entry(score: 95, on: "2026-03-27"),
+            entry(score: 99, on: "2026-05-08"),
+            entry(score: 97, on: "2026-06-15")
         ])
         addElement(ceng216, .midterm, weight: 40, entries: [
-            gradeEntry(score: 77, daysAgo: 80),
-            gradeEntry(score: 80, daysAgo: 48)
+            entry(score: 60, on: "2026-04-10"),  // class avg 64.64
+            entry(score: 74, on: "2026-05-22")   // class avg 61.76
         ])
         addElement(ceng216, .final, weight: 40, entries: [
-            gradeEntry(score: nil, daysAgo: 5, status: .notStarted)
+            entry(score: 88, on: "2026-06-19")
         ])
 
-        // CENG218 — Analysis and Design of Algorithms
+        // CENG218 — Analysis and Design of Algorithms  → BB (3.0)
         // Instructor: Altuğ Yiğit  |  3 credits
-        // Elements: Homework×3, Quiz×5, Midterm×2, Final×1
         let ceng218 = course("CENG218", "Analysis and Design of Algorithms",
                              credit: 3, instructor: "Altuğ Yiğit",
-                             grade: nil, context: context, semester: s)
+                             grade: .bb, context: context, semester: s)
         addElement(ceng218, .homework, weight: 15, entries: [
-            gradeEntry(score: 82, daysAgo: 112),
-            gradeEntry(score: 88, daysAgo: 78),
-            gradeEntry(score: 85, daysAgo: 44)
+            entry(score: 92, on: "2026-04-14"),
+            entry(score: 95, on: "2026-05-24")
         ])
-        addElement(ceng218, .quiz, weight: 15, entries: [
-            gradeEntry(score: 72, daysAgo: 105),
-            gradeEntry(score: 78, daysAgo: 91),
-            gradeEntry(score: 70, daysAgo: 77),
-            gradeEntry(score: 82, daysAgo: 63),
-            gradeEntry(score: 80, daysAgo: 35)
+        addElement(ceng218, .quiz, weight: 5, entries: [
+            entry(score: 100, on: "2026-03-02"),  // Quiz 1
+            entry(score: 100, on: "2026-03-09"),  // Quiz 2
+            entry(score: 100, on: "2026-03-23"),  // Quiz 3
+            entry(score: nil, on: "2026-04-20"),  // Quiz 4 — no mark recorded
+            entry(score: 100, on: "2026-06-01")   // Quiz 5
         ])
-        addElement(ceng218, .midterm, weight: 30, entries: [
-            gradeEntry(score: 78, daysAgo: 83),
-            gradeEntry(score: 80, daysAgo: 53)
+        addElement(ceng218, .midterm, weight: 45, entries: [
+            entry(score: 78, on: "2026-04-13"),   // class avg 62.7
+            entry(score: 81, on: "2026-05-11")    // class avg 67.94
         ])
-        addElement(ceng218, .final, weight: 40, entries: [
-            gradeEntry(score: nil, daysAgo: 2, status: .studying)
+        addElement(ceng218, .final, weight: 35, entries: [
+            entry(score: 70, on: "2026-06-22")
         ])
 
-        // CENG222 — Probability and Statistics
+        // CENG222 — Probability and Statistics  → BB (3.0)
         // Instructor: Burak Galip Arslan  |  3 credits
-        // Elements: Lab×2, Midterm×1, Final×1
+        // Midterm and final points are summed directly: 21 + 39 = 60.
+        // The two labs were completed but never marked, and the Notion grade
+        // formula leaves them out entirely.
         let ceng222 = course("CENG222", "Probability and Statistics",
                              credit: 3, instructor: "Burak Galip Arslan",
-                             grade: nil, context: context, semester: s)
-        addElement(ceng222, .lab, weight: 20, entries: [
-            gradeEntry(score: 90, daysAgo: 98),
-            gradeEntry(score: 92, daysAgo: 56)
+                             grade: .bb, scoring: .directSum,
+                             context: context, semester: s)
+        addElement(ceng222, .lab, weight: 0, entries: [
+            entry(score: nil, on: "2026-03-12", status: .done),
+            entry(score: nil, on: "2026-05-07", status: .done)
         ])
-        addElement(ceng222, .midterm, weight: 35, entries: [
-            gradeEntry(score: 87, daysAgo: 76)
+        addElement(ceng222, .midterm, weight: 0, entries: [
+            entry(score: 21, on: "2026-04-14")   // class avg 20.6
         ])
-        addElement(ceng222, .final, weight: 45, entries: [
-            gradeEntry(score: nil, daysAgo: 4, status: .notStarted)
+        addElement(ceng222, .final, weight: 0, entries: [
+            entry(score: 39, on: "2026-06-23")
         ])
 
-        // HIST202 — Principles of Ataturk Revolution II  (pass/fail, 0 credits)
-        // Elements: Final×1
-        let hist202 = course("HIST202", "Principles of Ataturk Revolution II",
+        // HIST202 — Principles of Ataturk 2  → S (pass/fail, 0 credits)
+        let hist202 = course("HIST202", "Principles of Ataturk 2",
                              credit: 0, instructor: "",
-                             grade: nil, context: context, semester: s)
+                             grade: .s, context: context, semester: s)
         addElement(hist202, .final, weight: 100, entries: [
-            gradeEntry(score: nil, daysAgo: 6, status: .notStarted)
+            entry(score: 64, on: "2026-06-19")
         ])
 
-        // TURK202 — Turkish Language II  (pass/fail, 0 credits)
-        // Elements: Final×1
-        let turk202 = course("TURK202", "Turkish Language II",
+        // TURK202 — Turkish Language 2  → S (pass/fail, 0 credits)
+        let turk202 = course("TURK202", "Turkish Language 2",
                              credit: 0, instructor: "",
-                             grade: nil, context: context, semester: s)
+                             grade: .s, context: context, semester: s)
         addElement(turk202, .final, weight: 100, entries: [
-            gradeEntry(score: nil, daysAgo: 7, status: .notStarted)
+            entry(score: nil, on: "2026-06-26", status: .done)  // no mark recorded
         ])
     }
 
@@ -635,10 +644,12 @@ enum MockDataSeeder {
                                 credit: Double,
                                 instructor: String,
                                 grade: LetterGrade?,
+                                scoring: ScoringMode = .weighted,
                                 context: ModelContext,
                                 semester: Semester) -> Course {
         let c = Course(code: code, name: name, credit: credit,
-                       instructor: instructor, letterGradeRaw: grade?.rawValue)
+                       instructor: instructor, letterGradeRaw: grade?.rawValue,
+                       scoringMode: scoring)
         c.semester = semester
         context.insert(c)
         return c
@@ -657,6 +668,26 @@ enum MockDataSeeder {
         }
         course.elements.append(el)
     }
+
+    /// Entry with an exact calendar date, e.g. `entry(score: 73, on: "2026-06-22")`.
+    /// Used for Semester 4, whose dates come straight from Notion.
+    private static func entry(score: Double?,
+                              on isoDate: String,
+                              status: StudyStatus = .done) -> GradeEntry {
+        GradeEntry(order: 0,
+                   dueDate: isoFormatter.date(from: isoDate) ?? .now,
+                   score: score,
+                   status: status)
+    }
+
+    private static let isoFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
 
     private static func gradeEntry(score: Double?,
                                    daysAgo: Int = 0,

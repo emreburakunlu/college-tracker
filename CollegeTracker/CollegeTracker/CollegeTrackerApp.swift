@@ -10,10 +10,16 @@ import SwiftData
 struct CollegeTrackerApp: App {
     let container: ModelContainer
 
+    /// Set once the welcome flow has been completed. Until then the app opens
+    /// straight into onboarding — sample data is no longer seeded implicitly,
+    /// because the last onboarding step lets you choose.
+    @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
+
     init() {
         do {
             container = try ModelContainer(
-                for: Semester.self, Course.self, GradeElement.self, GradeEntry.self
+                for: Semester.self, Course.self, GradeElement.self, GradeEntry.self,
+                    UserProfile.self
             )
         } catch {
             fatalError("Failed to create ModelContainer: \(error)")
@@ -22,15 +28,16 @@ struct CollegeTrackerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MainTabView()
-                .onAppear {
-                    let ctx = container.mainContext
-                    let descriptor = FetchDescriptor<Semester>()
-                    let existing = (try? ctx.fetch(descriptor)) ?? []
-                    if existing.isEmpty {
-                        MockDataSeeder.seed(context: ctx)
-                    }
+            Group {
+                if hasCompletedOnboarding {
+                    MainTabView()
+                        .transition(.opacity)
+                } else {
+                    OnboardingView()
+                        .transition(.opacity)
                 }
+            }
+            .animation(.easeInOut(duration: 0.3), value: hasCompletedOnboarding)
         }
         .modelContainer(container)
     }

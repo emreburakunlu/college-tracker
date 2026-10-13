@@ -12,7 +12,6 @@ struct EntryFormView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var entry: GradeEntry
 
-    @State private var hasScore = false
     @State private var scoreText = ""
     @State private var date = Date()
     @State private var status: StudyStatus = .notStarted
@@ -27,17 +26,13 @@ struct EntryFormView: View {
         NavigationStack {
             Form {
                 Section("Score") {
-                    Toggle("Graded", isOn: $hasScore.animation())
-                    if hasScore {
-                        HStack {
-                            Text("Score")
-                            Spacer()
-                            TextField("0", text: $scoreText)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .frame(width: 70)
-                            Text("/100").foregroundStyle(.secondary)
-                        }
+                    HStack {
+                        Text("Score")
+                        Spacer()
+                        TextField("—", text: $scoreText)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 80)
                     }
                 }
 
@@ -67,18 +62,14 @@ struct EntryFormView: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
-        if let s = entry.score {
-            hasScore = true
-            scoreText = s.trimmedString
-        }
+        scoreText = entry.score?.trimmedString ?? ""
         date = entry.dueDate ?? .now
         status = entry.status
     }
 
     private func save() {
-        entry.score = hasScore
-            ? max(0, min(100, Double(scoreText.replacingOccurrences(of: ",", with: ".")) ?? 0))
-            : nil
+        let cleaned = scoreText.replacingOccurrences(of: ",", with: ".")
+        entry.score = cleaned.isEmpty ? nil : Double(cleaned).map { max(0, min(100, $0)) }
         // Midnight local time — prevents date shifting when grouping by startOfDay
         entry.dueDate = Calendar.current.startOfDay(for: date)
         entry.status = status

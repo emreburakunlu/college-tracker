@@ -19,20 +19,29 @@ struct AssessmentItem: Identifiable {
     var dueDate:  Date { entry.dueDate ?? .distantFuture }
 }
 
-// MARK: - View
+// MARK: - Upcoming feed
 
-struct CalendarView: View {
-    @Query(sort: \Semester.order) private var semesters: [Semester]
-    @Query private var _entries: [GradeEntry]   // ensures view re-renders on any entry change
-    @State private var editingEntry: GradeEntry?
+/// Single source of truth for "what's coming up", shared by the dashboard and
+/// the Calendar tab so the two can never disagree.
+///
+/// An assessment counts as upcoming only when it has a due date that falls on
+/// or after today **and** it hasn't been graded yet. Anything in the past —
+/// including past items that were never marked — is history, not upcoming.
+enum UpcomingFeed {
 
-    private var allItems: [AssessmentItem] {
+    static func items(in semesters: [Semester], today: Date) -> [AssessmentItem] {
+        let cal = Calendar.current
+        let startOfToday = cal.startOfDay(for: today)
         var result: [AssessmentItem] = []
+
         for semester in semesters {
             for course in semester.sortedCourses {
                 for element in course.sortedElements {
                     for entry in element.sortedEntries {
-                        guard !entry.isGraded else { continue }
+                        guard !entry.isGraded,
+                              let due = entry.dueDate,
+                              cal.startOfDay(for: due) >= startOfToday
+                        else { continue }
                         result.append(AssessmentItem(
                             id: entry.persistentModelID,
                             entry: entry,
@@ -44,41 +53,74 @@ struct CalendarView: View {
                 }
             }
         }
-        return result
+        return result.sorted { $0.dueDate < $1.dueDate }
     }
 
-    private var datedItems: [AssessmentItem] {
-        allItems.filter { $0.entry.dueDate != nil }.sorted { $0.dueDate < $1.dueDate }
+    /// Groups upcoming items into day buckets, earliest day first.
+    static func groupedByDay(_ items: [AssessmentItem]) -> [(date: Date, items: [AssessmentItem])] {
+        var dict: [Date: [AssessmentItem]] = [:]
+        for item in items {
+            dict[Calendar.current.startOfDay(for: item.dueDate), default: []].append(item)
+        }
+        return dict.keys.sorted().map { (date: $0, items: dict[$0]!) }
     }
+}
 
-    private var undatedItems: [AssessmentItem] {
-        allItems.filter { $0.entry.dueDate == nil }
+// MARK: - Day-change tracking
+
+/// Keeps a view's notion of "today" accurate: it is recomputed when the view
+/// appears, when the app returns to the foreground, and when the system
+/// crosses midnight — so a dashboard left open overnight doesn't go stale.
+struct TodayTracker: ViewModifier {
+    @Binding var today: Date
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { today = .now }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { today = .now }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+                today = .now
+            }
+    }
+}
+
+extension View {
+    func tracksToday(_ today: Binding<Date>) -> some View {
+        modifier(TodayTracker(today: today))
+    }
+}
+
+// MARK: - View
+
+struct CalendarView: View {
+    @Query(sort: \Semester.order) private var semesters: [Semester]
+    @Query private var _entries: [GradeEntry]   // ensures view re-renders on any entry change
+    @State private var editingEntry: GradeEntry?
+    @State private var today: Date = .now
+
+    private var items: [AssessmentItem] {
+        UpcomingFeed.items(in: semesters, today: today)
     }
 
     private var grouped: [(date: Date, items: [AssessmentItem])] {
-        var dict: [Date: [AssessmentItem]] = [:]
-        for item in datedItems {
-            let day = Calendar.current.startOfDay(for: item.dueDate)
-            dict[day, default: []].append(item)
-        }
-        return dict.keys.sorted().map { day in (date: day, items: dict[day]!) }
+        UpcomingFeed.groupedByDay(items)
     }
 
     var body: some View {
         NavigationStack {
             ZStack {
-                Theme.background.ignoresSafeArea()
+                AppBackground()
                 Group {
-                    if allItems.isEmpty {
+                    if items.isEmpty {
                         emptyState
                     } else {
                         ScrollView(showsIndicators: false) {
                             VStack(spacing: 24) {
                                 ForEach(grouped, id: \.date) { group in
                                     daySection(group.date, items: group.items)
-                                }
-                                if !undatedItems.isEmpty {
-                                    undatedSection
                                 }
                             }
                             .padding(.horizontal, 16)
@@ -93,19 +135,7 @@ struct CalendarView: View {
             .sheet(item: $editingEntry) { EntryFormView(entry: $0) }
         }
         .tint(Theme.accent)
-    }
-
-    private var undatedSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Unscheduled")
-                .font(.headline.weight(.bold))
-                .foregroundStyle(.secondary)
-            VStack(spacing: 8) {
-                ForEach(undatedItems) { item in
-                    AssessmentRowCard(item: item) { editingEntry = item.entry }
-                }
-            }
-        }
+        .tracksToday($today)
     }
 
     // MARK: - Day section
@@ -143,7 +173,7 @@ struct CalendarView: View {
                 .foregroundStyle(Theme.accent)
             Text("All clear!")
                 .font(.title3.weight(.semibold))
-            Text("No upcoming assessments.\nAdd dates to course entries to see them here.")
+            Text("Nothing scheduled from today onwards.\nPast and graded assessments live on each course page.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -163,14 +193,7 @@ struct AssessmentRowCard: View {
         Button(action: onTap) {
             AppCard {
                 HStack(spacing: 14) {
-                    ZStack {
-                        Circle()
-                            .fill(Theme.accent.opacity(0.10))
-                            .frame(width: 40, height: 40)
-                        Image(systemName: item.element.category.systemImage)
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(Theme.accent)
-                    }
+                    IconTile(systemImage: item.element.category.systemImage, size: 42)
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.element.label(for: item.entry))
@@ -193,9 +216,6 @@ struct AssessmentRowCard: View {
                             Text(score.trimmedString)
                                 .font(.headline.monospacedDigit())
                                 .foregroundStyle(Theme.scoreColor(score))
-                            Text("/100")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
                         } else {
                             StatusChip(status: item.entry.status)
                         }
