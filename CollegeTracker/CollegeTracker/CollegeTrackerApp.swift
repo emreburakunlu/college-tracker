@@ -29,7 +29,9 @@ struct CollegeTrackerApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if hasCompletedOnboarding {
+                if showsPopGallery {
+                    debugGallery
+                } else if hasCompletedOnboarding {
                     MainTabView()
                         .transition(.opacity)
                 } else {
@@ -38,7 +40,24 @@ struct CollegeTrackerApp: App {
                 }
             }
             .animation(.easeInOut(duration: 0.3), value: hasCompletedOnboarding)
+            // Pop is light-only until a dark palette is designed.
+            .preferredColorScheme(.light)
         }
         .modelContainer(container)
+    }
+
+    // Launch with `-popGallery YES` (debug builds only) to check the Pop components.
+    private var showsPopGallery: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "popGallery")
+        #else
+        false
+        #endif
+    }
+
+    @ViewBuilder private var debugGallery: some View {
+        #if DEBUG
+        PopGallery()
+        #endif
     }
 }
