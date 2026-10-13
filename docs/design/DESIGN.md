@@ -1,6 +1,6 @@
 # College Tracker — "Pop" redesign spec
 
-Status: sketches only. Nothing here is implemented in SwiftUI yet.
+Status: implemented in SwiftUI on branch `pop-redesign` (all screens and the six new features).
 Chosen direction: **A · Pop** (playful, chunky, colorful). Directions B (Glass) and C (Score)
 are kept in `screens/` as archived alternatives — do not build them.
 

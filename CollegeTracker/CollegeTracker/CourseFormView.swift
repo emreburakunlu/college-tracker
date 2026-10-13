@@ -96,7 +96,7 @@ struct CourseFormView: View {
                         ForEach(remainingCategories) { cat in
                             Button { addElement(cat) } label: {
                                 Label("Add \(cat.rawValue)", systemImage: "plus.circle.fill")
-                                    .foregroundStyle(Theme.accent)
+                                    .foregroundStyle(Theme.grape)
                             }
                         }
                     } header: {
@@ -115,12 +115,12 @@ struct CourseFormView: View {
                             Spacer()
                             Text("\(totalWeight.trimmedString)%")
                                 .font(.headline.monospacedDigit())
-                                .foregroundStyle(abs(totalWeight - 100) < 0.01 ? Theme.success : Theme.warning)
+                                .foregroundStyle(abs(totalWeight - 100) < 0.01 ? Theme.mint : Theme.tangerine)
                         }
                     } footer: {
                         if abs(totalWeight - 100) >= 0.01 {
                             Text("Element weights add up to \(totalWeight.trimmedString)%. They should total 100%.")
-                                .foregroundStyle(Theme.warning)
+                                .foregroundStyle(Theme.tangerine)
                         }
                     }
                 }

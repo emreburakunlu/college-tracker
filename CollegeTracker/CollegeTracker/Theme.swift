@@ -189,7 +189,7 @@ enum Theme {
         }
     }
 
-    // MARK: Semantic color helpers (used by legacy screens too)
+    // MARK: Semantic color helpers
 
     static func gpaColor(_ gpa: Double) -> Color {
         switch gpa {
@@ -213,97 +213,18 @@ enum Theme {
         case .done:       return mint
         }
     }
-
-    static func scoreColor(_ score: Double) -> Color {
-        switch score {
-        case 85...:   return mint
-        case 70..<85: return grape
-        case 55..<70: return tangerine
-        default:      return danger
-        }
-    }
-
-    // MARK: Coaching insight
-
-    static func coachingMessage(gpa: Double?, upcomingCount: Int) -> String {
-        guard let gpa else {
-            return "Add your courses and grades to start tracking your academic progress."
-        }
-        switch gpa {
-        case 3.5...:
-            return upcomingCount > 0
-                ? "Excellent performance! \(upcomingCount) upcoming assessment\(upcomingCount == 1 ? "" : "s") ahead — stay sharp to hold your lead."
-                : "Outstanding! Your GPA puts you on Dean's List territory. Keep the momentum."
-        case 3.0..<3.5:
-            return "Good standing. A strong push on your next exams could push you past 3.5."
-        case 2.5..<3.0:
-            return "You're passing, but there's room to improve. Prioritise your weaker subjects."
-        case 2.0..<2.5:
-            return "Some courses need attention. Prepare well for your remaining assessments."
-        default:
-            return "Critical: some courses are at risk. Consider visiting your academic advisor soon."
-        }
-    }
 }
 
 // MARK: - Legacy names
 //
-// Screens that have not been redesigned yet still read these. They map the
-// old palette roles onto Pop colors so those screens keep compiling and look
-// roughly on-brand. Delete each one once nothing references it.
-
-struct Palette {
-    let accent: Color
-    let accent2: Color
-    let background: Color
-    let backgroundDeep: Color
-    let card: Color
-    let success: Color
-    let warning: Color
-    let danger: Color
-    let info: Color
-    let neutral: Color
-    let shadow: Color
-
-    static let pop = Palette(
-        accent:         Theme.grape,
-        accent2:        Theme.lilac,
-        background:     Theme.paper,
-        backgroundDeep: Theme.paper,
-        card:           Theme.white,
-        success:        Theme.mint,
-        warning:        Theme.tangerine,
-        danger:         Theme.danger,
-        info:           Theme.lilac,
-        neutral:        Theme.muted,
-        shadow:         Theme.ink
-    )
-}
+// UserProfile.swift (kept unchanged during the redesign) still draws its old
+// AvatarView with these two. Nothing else should use them.
 
 extension Theme {
-    static var palette: Palette { .pop }
-
-    static var accent:         Color { palette.accent }
-    static var accent2:        Color { palette.accent2 }
-    static var background:     Color { palette.background }
-    static var backgroundDeep: Color { palette.backgroundDeep }
-    static var card:           Color { palette.card }
-    static var shadow:         Color { palette.shadow }
-    static var success:        Color { palette.success }
-    static var warning:        Color { palette.warning }
-    static var info:           Color { palette.info }
-    static var neutral:        Color { palette.neutral }
-
-    static var ringCumulative: Color { grape }
-    static var ringTerm:       Color { mint }
-    static var ringCredits:    Color { lilac }
+    static var accent: Color { grape }
 
     static var brandGradient: LinearGradient {
         LinearGradient(colors: [grape, lilac],
                        startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-
-    static var backgroundGradient: LinearGradient {
-        LinearGradient(colors: [paper, paper], startPoint: .top, endPoint: .bottom)
     }
 }

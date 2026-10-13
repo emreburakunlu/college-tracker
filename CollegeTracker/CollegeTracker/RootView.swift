@@ -277,10 +277,20 @@ private struct GPAHeroCard: View {
                 Text(title)
                     .font(PopTextStyle.meta.font)
                     .lineLimit(1)
-                Text(gpa?.gpaString ?? "—")
-                    .popText(.hero, color: text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                if let gpa {
+                    Text(gpa.gpaString)
+                        .popText(.hero, color: text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                } else {
+                    // A dash at hero size reads as a bar, so say it in words
+                    // at the numeral's height.
+                    Text("No grades yet")
+                        .font(PopFont.make(size: 22, weight: .heavy))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .frame(height: 58, alignment: .leading)
+                }
                 PopProgressBar(fraction: (gpa ?? 0) / 4.0, track: track, fill: bar)
                     .padding(.top, 8)
                 Text(caption)
