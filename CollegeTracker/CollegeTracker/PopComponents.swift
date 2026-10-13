@@ -111,9 +111,10 @@ struct PopChip: View {
     }
 }
 
-/// Small white status pill with an icon ("Studying").
+/// Small status pill with an icon ("Studying"). White by default.
 struct PopStatusPill: View {
     let status: StudyStatus
+    var fill: Color = Theme.white
 
     private var icon: String {
         switch status {
@@ -131,7 +132,7 @@ struct PopStatusPill: View {
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, 11)
         .padding(.vertical, 6)
-        .background(Capsule().fill(Theme.white))
+        .background(Capsule().fill(fill))
         .fixedSize()
     }
 }
@@ -290,6 +291,12 @@ enum PopTab: Int, CaseIterable, Identifiable {
         case .settings:  return "gearshape"
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Height the floating tab bar covers above the bottom safe area, so
+    /// floating controls (Home's "+") can sit above it.
+    @Entry var popTabBarLift: CGFloat = 0
 }
 
 /// Ink pill, 64 pt high. The active tab is a lemon pill with icon + label;

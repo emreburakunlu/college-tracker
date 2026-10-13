@@ -8,6 +8,7 @@
 
 #if DEBUG
 import SwiftUI
+import SwiftData
 
 struct PopGallery: View {
     @State private var tab: PopTab = .home
@@ -82,11 +83,48 @@ struct PopGallery: View {
                 }
 
                 PopTabBar(selection: $tab)
+
+                PopSectionHeader(title: "Coming up")
+                ForEach(Array(Self.sampleUpcoming.enumerated()), id: \.offset) { index, item in
+                    UpcomingCard(item: item, highlighted: index == 0)
+                }
             }
             .padding(20)
         }
         .background(Theme.paper.ignoresSafeArea())
     }
+}
+
+extension PopGallery {
+    /// Two upcoming items built in a throwaway in-memory store, so the real
+    /// `UpcomingCard` can be checked without touching the app's data. The
+    /// container is kept alongside the items so the models stay alive.
+    private static let sample: (container: ModelContainer, items: [AssessmentItem])? = {
+        guard let container = try? ModelContainer(
+            for: Semester.self, Course.self, GradeElement.self, GradeEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        ) else { return nil }
+        let context = ModelContext(container)
+        let semester = Semester(name: "Fall 2026/27", order: 5)
+        let course = Course(code: "CENG216", name: "Numerical Computation", credit: 3)
+        let element = GradeElement(category: .midterm, weight: 30)
+        let soon = Calendar.current.date(byAdding: .day, value: 3, to: .now)!
+        let later = Calendar.current.date(byAdding: .day, value: 9, to: .now)!
+        let first = GradeEntry(order: 0, dueDate: soon, status: .studying)
+        let second = GradeEntry(order: 1, dueDate: later)
+        context.insert(semester)
+        course.semester = semester
+        element.course = course
+        first.element = element
+        second.element = element
+        let items = [first, second].map {
+            AssessmentItem(id: $0.persistentModelID, entry: $0, element: element,
+                           course: course, semester: semester)
+        }
+        return (container, items)
+    }()
+
+    static var sampleUpcoming: [AssessmentItem] { sample?.items ?? [] }
 }
 
 #Preview { PopGallery() }

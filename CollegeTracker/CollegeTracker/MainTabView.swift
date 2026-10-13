@@ -2,58 +2,70 @@
 //  MainTabView.swift
 //  CollegeTracker
 //
-//  Root tab controller — Home, Calendar, Semesters, Settings.
+//  Root tab controller — Home, Calendar, Semesters, Settings — under the
+//  floating Pop tab bar.
+//
+//  All four tabs stay alive in a ZStack (only the selected one is visible)
+//  so each keeps its own navigation stack and scroll position, the way a
+//  system TabView would.
 //
 
 import SwiftUI
 
 struct MainTabView: View {
-    @State private var selectedTab = 0
+    @State private var selectedTab: PopTab = .home
 
     init() {
-        // Tab and nav bars are UIKit under the hood, so they need the palette
-        // applied explicitly — otherwise they stay stock grey and clash with
-        // the warm cream backgrounds.
-        let tabAppearance = UITabBarAppearance()
-        tabAppearance.configureWithOpaqueBackground()
-        tabAppearance.backgroundColor = UIColor(Theme.card)
-        UITabBar.appearance().standardAppearance   = tabAppearance
-        UITabBar.appearance().scrollEdgeAppearance = tabAppearance
-
+        // Navigation bars are UIKit under the hood, so they need the palette
+        // applied explicitly to sit on the paper background.
         let navAppearance = UINavigationBarAppearance()
         navAppearance.configureWithTransparentBackground()
-        navAppearance.backgroundColor = UIColor(Theme.backgroundDeep)
+        navAppearance.backgroundColor = UIColor(Theme.paper)
+        navAppearance.titleTextAttributes = [.foregroundColor: UIColor(Theme.ink)]
+        navAppearance.largeTitleTextAttributes = [.foregroundColor: UIColor(Theme.ink)]
         UINavigationBar.appearance().standardAppearance   = navAppearance
         UINavigationBar.appearance().scrollEdgeAppearance = navAppearance
         UINavigationBar.appearance().compactAppearance    = navAppearance
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            RootView(selectedTab: $selectedTab)
-                .tabItem {
-                    Label("Home", systemImage: "house.fill")
-                }
-                .tag(0)
+        GeometryReader { geo in
+            // How far the floating bar reaches above the bottom safe area.
+            // Scroll views get it as an extra content margin (that reaches
+            // through every NavigationStack, unlike a safe-area inset), and
+            // Home reads it to place the "+" above the bar.
+            let lift = max(Theme.TabBar.clearance - geo.safeAreaInsets.bottom, 0)
 
-            CalendarView()
-                .tabItem {
-                    Label("Calendar", systemImage: "calendar")
+            ZStack {
+                ForEach(PopTab.allCases) { tab in
+                    content(for: tab)
+                        .contentMargins(.bottom, lift + 12, for: .scrollContent)
+                        .environment(\.popTabBarLift, lift)
+                        .opacity(selectedTab == tab ? 1 : 0)
+                        .allowsHitTesting(selectedTab == tab)
+                        .accessibilityHidden(selectedTab != tab)
                 }
-                .tag(1)
-
-            SemestersView()
-                .tabItem {
-                    Label("Semesters", systemImage: "graduationcap.fill")
-                }
-                .tag(2)
-
-            SettingsView()
-                .tabItem {
-                    Label("Settings", systemImage: "gearshape.fill")
-                }
-                .tag(3)
+            }
+            .overlay(alignment: .bottom) {
+                // Measured from the screen edge, not the safe area: on a
+                // home-indicator phone this pulls the bar 8 pt into it.
+                PopTabBar(selection: $selectedTab)
+                    .padding(.horizontal, Theme.TabBar.sideInset)
+                    .padding(.bottom, Theme.TabBar.bottomInset - geo.safeAreaInsets.bottom)
+            }
         }
-        .tint(Theme.accent)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .background(Theme.paper.ignoresSafeArea())
+        .tint(Theme.grape)
+    }
+
+    @ViewBuilder
+    private func content(for tab: PopTab) -> some View {
+        switch tab {
+        case .home:      RootView(selectedTab: $selectedTab)
+        case .calendar:  CalendarView()
+        case .semesters: SemestersView()
+        case .settings:  SettingsView()
+        }
     }
 }

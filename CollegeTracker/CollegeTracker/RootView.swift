@@ -2,7 +2,8 @@
 //  RootView.swift
 //  CollegeTracker
 //
-//  Dashboard — GPA rings, upcoming events, active semester courses.
+//  Home — greeting, cumulative and term GPA cards, what's coming up, the
+//  active semester's courses, and the "+" button. Sketch: Main.dc.html.
 //
 
 import SwiftUI
@@ -13,13 +14,15 @@ struct RootView: View {
     @Query(sort: \Semester.order) private var semesters: [Semester]
     @Query private var _entries: [GradeEntry]   // ensures upcoming re-renders on any entry change
     @Query private var profiles: [UserProfile]
-    @Binding var selectedTab: Int
+    @Binding var selectedTab: PopTab
+    @Environment(\.popTabBarLift) private var tabBarLift
     @State private var today: Date = .now
     @State private var showingProfile = false
+    @State private var showingAddCourse = false
 
     private var profile: UserProfile? { profiles.first }
 
-    /// How many upcoming items the dashboard shows before "See All".
+    /// How many upcoming items Home shows before "See all".
     private static let previewLimit = 3
 
     private var cumulativeGPA: Double?  { GPACalculator.cumulative(semesters) }
@@ -36,35 +39,59 @@ struct RootView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                AppBackground()
+            ZStack(alignment: .bottomTrailing) {
                 ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 18) {
                         greetingHeader
-                        metricsCard
+                        gpaCards
                         upcomingSection
-                        activeCoursesSection
+                        coursesSection
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                    .padding(.bottom, 40)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    // Leaves room to scroll the last course out from under the "+".
+                    .padding(.bottom, 80)
                 }
+                // Paper strip behind the status bar so scrolled cards don't
+                // run under the clock.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    Color.clear.frame(height: 0)
+                        .background(Theme.paper.ignoresSafeArea(edges: .top))
+                }
+
+                PopFAB(accessibilityLabel: activeSemester == nil ? "Add a semester" : "Add a course",
+                       action: add)
+                    .padding(.trailing, 22)
+                    .padding(.bottom, tabBarLift + 22)
             }
-            .navigationTitle("Academic Tracker")
-            .navigationBarTitleDisplayMode(.inline)
+            .background(Theme.paper.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Course.self) { CourseDetailView(course: $0) }
             .sheet(isPresented: $showingProfile) {
                 if let profile {
                     ProfileView(profile: profile)
                 }
             }
+            .sheet(isPresented: $showingAddCourse) {
+                CourseFormView(semester: activeSemester)
+            }
             // Make sure the row exists before anything tries to bind to it —
             // creating it lazily inside a sheet builder would mutate the
             // context mid-render.
             .task { _ = UserProfile.current(in: context) }
         }
-        .tint(Theme.accent)
+        .tint(Theme.grape)
         .tracksToday($today)
+    }
+
+    /// "+" adds a course to the active semester for now; the quick-add
+    /// sheet (PopAddSheet) replaces this in a later step.
+    private func add() {
+        if activeSemester == nil {
+            selectedTab = .semesters
+        } else {
+            showingAddCourse = true
+        }
     }
 
     // MARK: - Greeting header
@@ -72,100 +99,103 @@ struct RootView: View {
     private var greetingHeader: some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(timeOfDayGreeting)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Text(dayGreeting)
+                    .font(PopTextStyle.body.font)
+                    .foregroundStyle(Theme.muted)
                 Text(greetingName)
-                    .font(.title.weight(.bold))
+                    .popText(.screenTitle)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             Spacer()
             Button { showingProfile = true } label: {
-                AvatarView(profile: profile, size: 46)
+                PopAvatar(profile: profile, size: 48)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Profile")
         }
-        .padding(.top, 4)
-        .padding(.bottom, 2)
     }
 
-    /// The person's first name, or a neutral fallback before they've set one.
+    /// "Hey, Emre", or a neutral greeting before a name has been set.
     private var greetingName: String {
         let first = profile?.firstName ?? ""
-        return first.isEmpty ? "Welcome back" : first
+        return first.isEmpty ? "Hey there" : "Hey, \(first)"
     }
 
-    private var timeOfDayGreeting: String {
+    /// "Tuesday afternoon".
+    private var dayGreeting: String {
+        let weekday = today.formatted(.dateTime.weekday(.wide))
+        let part: String
         switch Calendar.current.component(.hour, from: today) {
-        case 5..<12:  return "Good morning"
-        case 12..<18: return "Good afternoon"
-        case 18..<23: return "Good evening"
-        default:      return "Still up?"
+        case 5..<12:  part = "morning"
+        case 12..<18: part = "afternoon"
+        case 18..<23: part = "evening"
+        default:      part = "night"
         }
+        return "\(weekday) \(part)"
     }
 
-    // MARK: - Metrics card
+    // MARK: - GPA cards
 
-    private var metricsCard: some View {
-        AppCard {
-            VStack(spacing: 0) {
-                HStack(alignment: .top, spacing: 0) {
-                    MetricRing(
-                        fraction:  (cumulativeGPA ?? 0) / 4.0,
-                        label:     "Cumulative",
-                        valueText: cumulativeGPA?.gpaString ?? "—",
-                        color:     cumulativeGPA.map(Theme.gpaColor) ?? Theme.neutral
-                    )
-                    Divider()
-                    MetricRing(
-                        fraction:  (activeSemester?.gpa ?? 0) / 4.0,
-                        label:     "This Term",
-                        valueText: activeSemester?.gpa?.gpaString ?? "—",
-                        color:     Theme.ringTerm
-                    )
-                }
-            }
+    private var gpaCards: some View {
+        HStack(alignment: .top, spacing: 12) {
+            GPAHeroCard(
+                title: "Cumulative GPA",
+                gpa: cumulativeGPA,
+                caption: "out of 4.00",
+                fill: Theme.grape,
+                text: Theme.white,
+                track: Theme.white.opacity(0.28),
+                bar: Theme.lemon,
+                tilt: Theme.Tilt.cumulative
+            )
+            GPAHeroCard(
+                title: "This term",
+                gpa: activeSemester?.gpa,
+                caption: activeSemester?.name ?? "No semester yet",
+                fill: Theme.mint,
+                text: Theme.ink,
+                track: Theme.ink.opacity(0.18),
+                bar: Theme.ink,
+                tilt: Theme.Tilt.term
+            )
         }
+        .padding(.vertical, 4)
     }
 
-    // MARK: - Upcoming events
+    // MARK: - Coming up
 
     private var upcomingSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Upcoming")
-                    .font(.title3.weight(.bold))
-                Spacer()
-                // Only worth offering when there is more than the preview shows.
-                if allUpcoming.count > upcomingItems.count {
-                    Button {
-                        selectedTab = 1
-                    } label: {
-                        Text("See All \(allUpcoming.count)")
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.accent)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 10) {
+            // "See all" only when there is more than the preview shows.
+            if allUpcoming.count > upcomingItems.count {
+                PopSectionHeader(title: "Coming up",
+                                 actionTitle: "See all \(allUpcoming.count)",
+                                 action: { selectedTab = .calendar })
+            } else {
+                PopSectionHeader(title: "Coming up")
             }
 
             if upcomingItems.isEmpty {
-                AppCard {
+                PopCard {
                     HStack(spacing: 12) {
                         Image(systemName: "calendar.badge.checkmark")
-                            .font(.title3)
-                            .foregroundStyle(Theme.accent)
-                        Text("Nothing coming up")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(Theme.ink)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Nothing coming up").popText(.cardTitle)
+                            Text("Dated items you haven't graded yet show up here.")
+                                .popText(.caption)
+                        }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(18)
+                    .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
                 }
             } else {
-                ForEach(upcomingItems) { item in
-                    AssessmentRowCard(item: item, onTap: { selectedTab = 1 })
+                ForEach(Array(upcomingItems.enumerated()), id: \.element.id) { index, item in
+                    Button { selectedTab = .calendar } label: {
+                        UpcomingCard(item: item, highlighted: index == 0)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -173,51 +203,173 @@ struct RootView: View {
 
     // MARK: - Active semester courses
 
-    private var activeCoursesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(activeSemester.map { "\($0.name)" } ?? "Active Semester")
-                .font(.title3.weight(.bold))
+    private var coursesSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PopSectionHeader(title: activeSemester?.name ?? "Courses")
 
             if let semester = activeSemester {
                 if semester.courses.isEmpty {
-                    AppCard {
-                        VStack(spacing: 12) {
-                            Image(systemName: "books.vertical")
-                                .font(.system(size: 34))
-                                .foregroundStyle(Theme.accent)
-                            Text("No courses yet")
-                                .font(.headline)
-                            Text("Add courses in the Semesters tab")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(32)
-                    }
+                    emptyCard(icon: "books.vertical",
+                              title: "No courses yet",
+                              message: "Tap + to add your first course.")
                 } else {
-                    ForEach(semester.sortedCourses) { course in
+                    ForEach(Array(semester.sortedCourses.enumerated()), id: \.element.id) { index, course in
                         NavigationLink(value: course) {
-                            CourseCard(course: course)
+                            HomeCourseRow(course: course, accentIndex: index)
                         }
                         .buttonStyle(.plain)
                     }
                 }
             } else {
-                AppCard {
-                    VStack(spacing: 12) {
-                        Image(systemName: "calendar.badge.plus")
-                            .font(.system(size: 34))
-                            .foregroundStyle(Theme.accent)
-                        Text("No active semester")
-                            .font(.headline)
-                        Text("Add a semester in the Semesters tab")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(32)
+                Button { selectedTab = .semesters } label: {
+                    emptyCard(icon: "calendar.badge.plus",
+                              title: "No semester yet",
+                              message: "Add one in the Semesters tab.")
                 }
+                .buttonStyle(.plain)
             }
         }
+    }
+
+    private func emptyCard(icon: String, title: String, message: String) -> some View {
+        PopCard {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).popText(.cardTitle)
+                    Text(message).popText(.caption)
+                }
+            }
+            .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
+        }
+    }
+}
+
+// MARK: - GPA hero card
+
+private struct GPAHeroCard: View {
+    let title: String
+    let gpa: Double?
+    let caption: String
+    let fill: Color
+    let text: Color
+    let track: Color
+    let bar: Color
+    let tilt: Double
+
+    var body: some View {
+        PopHeroCard(fill: fill, tilt: tilt) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(PopTextStyle.meta.font)
+                    .lineLimit(1)
+                Text(gpa?.gpaString ?? "—")
+                    .popText(.hero, color: text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                PopProgressBar(fraction: (gpa ?? 0) / 4.0, track: track, fill: bar)
+                    .padding(.top, 8)
+                Text(caption)
+                    .font(PopTextStyle.caption.font)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(text)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(gpa?.gpaString ?? "not available") out of 4, \(caption)")
+    }
+}
+
+// MARK: - Upcoming card
+
+struct UpcomingCard: View {
+    let item: AssessmentItem
+    /// The next item is the lemon card; the rest are plain white cards.
+    let highlighted: Bool
+
+    private static let weekdayFormat = Date.FormatStyle().weekday(.abbreviated)
+    private static let dayFormat     = Date.FormatStyle().day(.defaultDigits)
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        HStack(spacing: 14) {
+            VStack(spacing: 1) {
+                Text(item.dueDate.formatted(Self.weekdayFormat).uppercased())
+                    .font(PopFont.make(size: 11, weight: .semibold))
+                Text(item.dueDate.formatted(Self.dayFormat))
+                    .font(PopFont.make(size: 22, weight: .heavy))
+            }
+            .foregroundStyle(Theme.lemon)
+            .frame(width: 52, height: 52)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.ink))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.element.label(for: item.entry))
+                    .font(PopFont.make(size: 17, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Text(courseLine)
+                    .font(PopTextStyle.meta.font)
+                    .foregroundStyle(highlighted ? Theme.ink : Theme.muted)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            PopStatusPill(status: item.entry.status,
+                          fill: highlighted ? Theme.white : Theme.chip)
+        }
+        .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
+        .background(shape.fill(highlighted ? Theme.lemon : Theme.white))
+        .overlay(shape.strokeBorder(highlighted ? .clear : Theme.ink, lineWidth: Theme.Border.card))
+        .contentShape(shape)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var courseLine: String {
+        let course = item.course
+        if course.code.isEmpty || course.name.isEmpty { return course.displayCode }
+        return "\(course.code) · \(course.name)"
+    }
+}
+
+// MARK: - Course row
+
+private struct HomeCourseRow: View {
+    let course: Course
+    let accentIndex: Int
+
+    var body: some View {
+        PopCard {
+            HStack(spacing: 12) {
+                PopCourseTile(course: course,
+                              fill: Theme.courseAccent(accentIndex),
+                              foreground: Theme.onAccent(accentIndex))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(course.name.isEmpty ? course.displayCode : course.name)
+                        .popText(.cardTitle)
+                        .lineLimit(1)
+                    Text(meta).popText(.caption).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                PopGradeBadge(grade: course.letterGrade,
+                              fill: Theme.courseAccent(accentIndex),
+                              foreground: Theme.onAccent(accentIndex))
+            }
+            .padding(EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14))
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "3 credits · avg 72%", "4 credits · 84 pts", or a nudge when nothing
+    /// is graded yet.
+    private var meta: String {
+        let credits = "\(course.credit.trimmedString) credit\(course.credit == 1 ? "" : "s")"
+        guard let avg = course.currentAverage else { return "\(credits) · tap to see grades" }
+        return course.usesDirectSum
+            ? "\(credits) · \(avg.trimmedString) pts"
+            : "\(credits) · avg \(avg.trimmedString)%"
     }
 }
