@@ -14,12 +14,14 @@ struct CourseDetailView: View {
     @Bindable var course: Course
 
     @State private var showingEditCourse = false
+    @State private var showingQuickAdd = false
     /// Elements whose entries are showing.
     @State private var expanded: Set<PersistentIdentifier> = []
 
     private var accentIndex: Int { Theme.accentIndex(of: course) }
 
     var body: some View {
+        ZStack(alignment: .bottomTrailing) {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
                 header
@@ -35,9 +37,22 @@ struct CourseDetailView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 24)
+            // Room to scroll the last row out from under "Add".
+            .padding(.bottom, course.elements.isEmpty ? 24 : 84)
         }
         .scrollDismissesKeyboard(.interactively)
+
+            if !course.elements.isEmpty {
+                Button { showingQuickAdd = true } label: {
+                    Label("Add", systemImage: "plus")
+                        .labelStyle(.titleAndIcon)
+                }
+                .buttonStyle(.popPill)
+                .accessibilityLabel("Add a score")
+                .padding(.trailing, 22)
+                .padding(.bottom, 8)
+            }
+        }
         .background(Theme.paper.ignoresSafeArea())
         // The system bar stays (with its back button) rather than a custom
         // one: hiding it turns off the edge swipe-back gesture.
@@ -51,6 +66,7 @@ struct CourseDetailView: View {
         }
         .popTabBarHidden()
         .sheet(isPresented: $showingEditCourse) { CourseFormView(course: course) }
+        .sheet(isPresented: $showingQuickAdd) { QuickAddSheet(preselectedCourse: course) }
     }
 
     // MARK: - Header card

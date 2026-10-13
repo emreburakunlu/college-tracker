@@ -144,13 +144,14 @@ struct PopStatusPill: View {
 struct PopPillButtonStyle: ButtonStyle {
     var fill: Color = Theme.tangerine
     var foreground: Color = Theme.ink
+    var fullWidth = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(PopFont.make(size: 17, weight: .heavy))
+            .font(PopFont.make(size: fullWidth ? 18 : 17, weight: .heavy))
             .foregroundStyle(foreground)
             .padding(.horizontal, 24)
-            .frame(minHeight: 52)
+            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: fullWidth ? 58 : 52)
             .background(Capsule().fill(fill))
             .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: Theme.Border.button))
             .popHardShadow(Capsule(), pressed: configuration.isPressed)
@@ -160,6 +161,7 @@ struct PopPillButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == PopPillButtonStyle {
     static var popPill: PopPillButtonStyle { PopPillButtonStyle() }
+    static var popPillWide: PopPillButtonStyle { PopPillButtonStyle(fullWidth: true) }
 }
 
 // MARK: - Floating "+" button
@@ -384,6 +386,159 @@ struct PopSectionHeader: View {
                     .foregroundStyle(Theme.muted)
                     .frame(minHeight: 44)
             }
+        }
+    }
+}
+
+// MARK: - Screen header
+
+/// Muted subtitle over a 34 pt screen title, with an optional trailing
+/// control ("Your journey / Semesters  [+ New]").
+struct PopScreenHeader<Trailing: View>: View {
+    var subtitle: String? = nil
+    let title: String
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                if let subtitle {
+                    Text(subtitle)
+                        .font(PopTextStyle.body.font)
+                        .foregroundStyle(Theme.muted)
+                }
+                Text(title)
+                    .popText(.screenTitle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Spacer(minLength: 0)
+            trailing()
+        }
+    }
+}
+
+extension PopScreenHeader where Trailing == EmptyView {
+    init(subtitle: String? = nil, title: String) {
+        self.init(subtitle: subtitle, title: title, trailing: { EmptyView() })
+    }
+}
+
+// MARK: - Outline pill / circle buttons
+
+/// White pill with a 2 pt ink border ("+ New", "Edit course").
+struct PopOutlinePill: View {
+    let title: String
+    var systemImage: String? = nil
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let systemImage {
+                Image(systemName: systemImage).font(.system(size: 13, weight: .heavy))
+            }
+            Text(title).font(PopFont.make(size: 14, weight: .heavy))
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 14)
+        .frame(minHeight: 44)
+        .background(Capsule().fill(Theme.white))
+        .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: Theme.Border.card))
+        .contentShape(Capsule())
+    }
+}
+
+/// 40 pt white circle with an ink border, inside a 44 pt tap target.
+struct PopCircleIcon: View {
+    let systemImage: String
+    var dimmed = false
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 15, weight: .heavy))
+            .foregroundStyle(Theme.ink)
+            .frame(width: 40, height: 40)
+            .background(Circle().fill(Theme.white))
+            .overlay(Circle().strokeBorder(Theme.ink, lineWidth: Theme.Border.card))
+            .opacity(dimmed ? 0.35 : 1)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+    }
+}
+
+// MARK: - Section label
+
+/// "LOOK & FEEL" — small heavy muted caps above a settings card.
+struct PopSectionLabel: View {
+    let title: String
+
+    var body: some View {
+        Text(title.uppercased())
+            .font(PopFont.make(size: 13, weight: .heavy))
+            .tracking(13 * 0.08)
+            .foregroundStyle(Theme.muted)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+// MARK: - Toggle
+
+/// 52×30 switch with an ink border: mint with the knob right when on.
+struct PopToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) { configuration.isOn.toggle() }
+        } label: {
+            HStack {
+                configuration.label
+                Spacer(minLength: 12)
+                ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                    Capsule().fill(configuration.isOn ? Theme.mint : Theme.chip)
+                    Circle().fill(Theme.ink).frame(width: 22, height: 22).padding(2)
+                }
+                .frame(width: 52, height: 30)
+                .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: Theme.Border.card))
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    }
+}
+
+extension ToggleStyle where Self == PopToggleStyle {
+    static var pop: PopToggleStyle { PopToggleStyle() }
+}
+
+// MARK: - Labeled text field
+
+/// "YOUR NAME" label over a 50 pt white field with an ink border.
+struct PopTextField: View {
+    let label: String
+    var placeholder = ""
+    @Binding var text: String
+    var capitalization: TextInputAutocapitalization = .words
+    var keyboard: UIKeyboardType = .default
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(label.uppercased())
+                .font(PopFont.make(size: 13, weight: .heavy))
+                .tracking(13 * 0.04)
+                .foregroundStyle(Theme.muted)
+            TextField(placeholder, text: $text)
+                .font(PopFont.make(size: 17, weight: .bold))
+                .foregroundStyle(Theme.ink)
+                .textInputAutocapitalization(capitalization)
+                .autocorrectionDisabled()
+                .keyboardType(keyboard)
+                .padding(.horizontal, 16)
+                .frame(height: 50)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.white))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Theme.ink, lineWidth: Theme.Border.card))
+                .accessibilityLabel(label)
         }
     }
 }

@@ -19,6 +19,7 @@ struct RootView: View {
     @State private var today: Date = .now
     @State private var showingProfile = false
     @State private var showingAddCourse = false
+    @State private var showingQuickAdd = false
 
     private var profile: UserProfile? { profiles.first }
 
@@ -59,8 +60,7 @@ struct RootView: View {
                         .background(Theme.paper.ignoresSafeArea(edges: .top))
                 }
 
-                PopFAB(accessibilityLabel: activeSemester == nil ? "Add a semester" : "Add a course",
-                       action: add)
+                PopFAB(accessibilityLabel: fabLabel, action: add)
                     .padding(.trailing, 22)
                     .padding(.bottom, tabBarLift + 22)
             }
@@ -75,6 +75,9 @@ struct RootView: View {
             .sheet(isPresented: $showingAddCourse) {
                 CourseFormView(semester: activeSemester)
             }
+            .sheet(isPresented: $showingQuickAdd) {
+                QuickAddSheet()
+            }
             // Make sure the row exists before anything tries to bind to it —
             // creating it lazily inside a sheet builder would mutate the
             // context mid-render.
@@ -84,14 +87,23 @@ struct RootView: View {
         .tracksToday($today)
     }
 
-    /// "+" adds a course to the active semester for now; the quick-add
-    /// sheet (PopAddSheet) replaces this in a later step.
+    /// "+" logs a score. Until there is something to log it into, it helps
+    /// set that up instead: no semester → Semesters tab, no courses → new course.
     private func add() {
-        if activeSemester == nil {
+        guard let semester = activeSemester else {
             selectedTab = .semesters
-        } else {
-            showingAddCourse = true
+            return
         }
+        if semester.courses.isEmpty {
+            showingAddCourse = true
+        } else {
+            showingQuickAdd = true
+        }
+    }
+
+    private var fabLabel: String {
+        guard let semester = activeSemester else { return "Add a semester" }
+        return semester.courses.isEmpty ? "Add a course" : "Add a score"
     }
 
     // MARK: - Greeting header
