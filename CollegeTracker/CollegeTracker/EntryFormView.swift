@@ -12,10 +12,18 @@ struct EntryFormView: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var entry: GradeEntry
 
-    @State private var scoreText = ""
-    @State private var date = Date()
-    @State private var status: StudyStatus = .notStarted
-    @State private var loaded = false
+    @State private var scoreText: String
+    @State private var date: Date
+    @State private var status: StudyStatus
+
+    /// Fields start from the entry itself. (Loading them in onAppear left the
+    /// date picker on today, so Save could silently move a deadline.)
+    init(entry: GradeEntry) {
+        self.entry = entry
+        _scoreText = State(initialValue: entry.score?.trimmedString ?? "")
+        _date = State(initialValue: entry.dueDate ?? .now)
+        _status = State(initialValue: entry.status)
+    }
 
     private var title: String {
         guard let element = entry.element else { return "Entry" }
@@ -45,6 +53,8 @@ struct EntryFormView: View {
                     DatePicker("Date", selection: $date, displayedComponents: .date)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.paper.ignoresSafeArea())
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -55,16 +65,8 @@ struct EntryFormView: View {
                     Button("Save", action: save)
                 }
             }
-            .onAppear(perform: load)
         }
-    }
-
-    private func load() {
-        guard !loaded else { return }
-        loaded = true
-        scoreText = entry.score?.trimmedString ?? ""
-        date = entry.dueDate ?? .now
-        status = entry.status
+        .tint(Theme.grape)
     }
 
     private func save() {

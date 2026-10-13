@@ -16,6 +16,12 @@ struct CollegeTrackerApp: App {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
 
     init() {
+        #if DEBUG
+        if DebugDemoStore.isEnabled, let demo = try? DebugDemoStore.makeContainer() {
+            container = demo
+            return
+        }
+        #endif
         do {
             container = try ModelContainer(
                 for: Semester.self, Course.self, GradeElement.self, GradeEntry.self,
