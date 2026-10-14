@@ -55,7 +55,7 @@ struct PopGallery: View {
                             Text("3 credits · avg 72%").popText(.caption)
                         }
                         Spacer()
-                        PopGradeBadge(grade: .cb, fill: Theme.tangerine)
+                        PopGradeBadge(grade: .cb)
                     }
                     .padding(EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14))
                 }
@@ -71,8 +71,8 @@ struct PopGallery: View {
                 }
 
                 HStack(spacing: 8) {
-                    ForEach(Array(Theme.courseAccents.enumerated()), id: \.offset) { i, _ in
-                        PopGradeBadge(grade: .aa, fill: Theme.courseAccent(i), foreground: Theme.onAccent(i))
+                    ForEach([LetterGrade.aa, .bb, .cc, .dd, .ff], id: \.self) { g in
+                        PopGradeBadge(grade: g)
                     }
                     PopAvatar(profile: nil)
                 }

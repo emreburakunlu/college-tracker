@@ -196,14 +196,18 @@ private struct PopFABStyle: ButtonStyle {
 
 // MARK: - Grade badge
 
-/// Round badge showing a course's letter grade on its accent color.
+/// Round badge showing a letter grade in its grade colour (AA green … FF red),
+/// or a dash on a soft chip when there's no grade yet.
 struct PopGradeBadge: View {
     let grade: LetterGrade?
-    var fill: Color = Theme.lemon
-    var foreground: Color = Theme.ink
+    /// Override only when the badge sits on a coloured card and must contrast with it.
+    var fillOverride: Color? = nil
     var size: CGFloat = 42
     /// Ink ring, for a badge sitting on a colored card.
     var bordered = false
+
+    private var fill: Color { fillOverride ?? grade.map(Theme.letterColor) ?? Theme.chip }
+    private var foreground: Color { grade.map(Theme.textOnLetter) ?? Theme.muted }
 
     var body: some View {
         Text(grade?.rawValue ?? "–")
@@ -566,9 +570,7 @@ struct PopCourseRow: View {
                     Text(meta).popText(.caption).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                PopGradeBadge(grade: course.letterGrade,
-                              fill: Theme.courseAccent(accentIndex),
-                              foreground: Theme.onAccent(accentIndex))
+                PopGradeBadge(grade: course.letterGrade)
             }
             .padding(EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14))
         }

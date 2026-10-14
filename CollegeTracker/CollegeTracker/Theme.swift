@@ -210,10 +210,31 @@ enum Theme {
         }
     }
 
+    /// Grade colour hierarchy, the same everywhere: green for AA through
+    /// yellow and orange to red for FF. Independent of course colours.
+    /// S (pass/fail, no GPA points) is lilac; NA (absent) is muted.
     static func letterColor(_ grade: LetterGrade) -> Color {
-        // Pass/fail grades carry no GPA points, so scoring them on the GPA
-        // colour ramp would wrongly paint them red.
-        grade.isPassFail ? lilac : gpaColor(grade.points)
+        switch grade {
+        case .aa: return mint
+        case .ba: return Color(hex: 0x5FD07A)
+        case .bb: return Color(hex: 0xA6DB55)
+        case .cb: return lemon
+        case .cc: return Color(hex: 0xFFB13A)
+        case .dc: return tangerine
+        case .dd: return Color(hex: 0xF2562B)
+        case .fd: return Color(hex: 0xDB3B26)
+        case .ff: return danger
+        case .na: return muted
+        case .s:  return lilac
+        }
+    }
+
+    /// Text on a grade badge: white on the dark end (FD, FF, NA), ink otherwise.
+    static func textOnLetter(_ grade: LetterGrade) -> Color {
+        switch grade {
+        case .fd, .ff, .na: return white
+        default:            return ink
+        }
     }
 
     static func statusColor(_ status: StudyStatus) -> Color {

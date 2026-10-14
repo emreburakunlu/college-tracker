@@ -108,7 +108,9 @@ struct CourseDetailView: View {
                 .foregroundStyle(text)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                PopGradeBadge(grade: course.letterGrade, fill: Theme.white,
+                // Ungraded: white so the dash stands out on the coloured card.
+                PopGradeBadge(grade: course.letterGrade,
+                              fillOverride: course.letterGrade == nil ? Theme.white : nil,
                               size: 68, bordered: true)
             }
         }

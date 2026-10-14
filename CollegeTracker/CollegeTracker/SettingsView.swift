@@ -334,9 +334,7 @@ struct GradeScaleView: View {
                         ForEach(Array(grades.enumerated()), id: \.offset) { i, pair in
                             let (grade, range) = pair
                             HStack(spacing: 12) {
-                                PopGradeBadge(grade: grade, fill: Theme.letterColor(grade),
-                                              foreground: Theme.textOn(Theme.letterColor(grade)),
-                                              size: 38)
+                                PopGradeBadge(grade: grade, size: 38)
                                 Text(range).font(PopTextStyle.body.font).foregroundStyle(Theme.muted)
                                 Spacer()
                                 Text(grade.isPassFail ? "–" : grade.points.gpaString)
