@@ -11,4 +11,4 @@
 | *.svg | vector sources; gen.py regenerates all of them |
 
 Colors: lemon #FFD23F board, tangerine #FF7A2F base, mint #27C28A knob, ink #1A1530 outline and hard shadow (26 px offset right/down, 26 px stroke).
-Install: replace the three PNGs in CollegeTracker/CollegeTracker/Assets.xcassets/AppIcon.appiconset/ keeping the same file names (Contents.json already maps them).
+Install: replace the three PNGs in Tossel/Tossel/Assets.xcassets/AppIcon.appiconset/ keeping the same file names (Contents.json already maps them).
