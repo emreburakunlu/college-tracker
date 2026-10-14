@@ -52,6 +52,7 @@ struct CourseDetailView: View {
                 .accessibilityLabel("Add a score")
                 .padding(.trailing, 22)
                 .padding(.bottom, 8)
+                .ignoresSafeArea(.keyboard, edges: .bottom)
             }
         }
         .background(Theme.paper.ignoresSafeArea())
@@ -510,6 +511,7 @@ struct EntryRow: View {
     @Bindable var entry: GradeEntry
     let element: GradeElement
     @State private var showingEdit = false
+    @State private var showingStatus = false
 
     /// The auto-generated label ("Midterm 2") used when the entry has no custom name.
     private var autoLabel: String { element.label(for: entry) }
@@ -550,24 +552,27 @@ struct EntryRow: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            mainRow
+            if showingStatus {
+                statusChoices
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .sheet(isPresented: $showingEdit) { EntryFormView(entry: entry) }
+    }
+
+    private var mainRow: some View {
         HStack(spacing: 12) {
             // The check button picks the status.
-            Menu {
-                Picker("Status", selection: Binding(
-                    get: { entry.status },
-                    set: { entry.status = $0 }
-                )) {
-                    ForEach(StudyStatus.allCases) { s in
-                        Label(s.rawValue, systemImage: s.systemImage).tag(s)
-                    }
-                }
-            } label: {
+            Button { withAnimation(.snappy(duration: 0.2)) { showingStatus.toggle() } } label: {
                 Image(systemName: entry.status.systemImage)
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(Theme.statusColor(entry.status))
                     .frame(width: 32, height: 48)
                     .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Status: \(entry.status.rawValue). Change status")
 
             // Everything else opens the same sheet as the Calendar tab.
@@ -589,9 +594,6 @@ struct EntryRow: View {
                         Text(entry.dueDate.map { $0.formatted(.dateTime.day().month(.abbreviated).year()) } ?? "No date")
                             .font(PopFont.make(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.muted)
-                        Text(entry.status.rawValue)
-                            .font(PopFont.make(size: 12.5, weight: .heavy))
-                            .foregroundStyle(Theme.statusColor(entry.status))
                     }
                     Spacer(minLength: 0)
                 }
@@ -612,7 +614,25 @@ struct EntryRow: View {
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.chip))
                 .accessibilityLabel("Score")
         }
-        .sheet(isPresented: $showingEdit) { EntryFormView(entry: entry) }
+    }
+
+    /// Pop-style status picker, shown under the row from the check button.
+    private var statusChoices: some View {
+        HStack(spacing: 8) {
+            ForEach(StudyStatus.allCases) { status in
+                Button {
+                    entry.status = status
+                    withAnimation(.snappy(duration: 0.2)) { showingStatus = false }
+                } label: {
+                    PopChip(title: status.rawValue, isSelected: entry.status == status)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(entry.status == status ? .isSelected : [])
+            }
+        }
+        .padding(.leading, 44)
+        // Reach past the inset the element card keeps for its chevron column.
+        .padding(.trailing, -38)
     }
 
     /// Graded, but not counting because of "best N of M".
