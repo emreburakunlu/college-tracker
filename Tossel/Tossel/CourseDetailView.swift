@@ -397,7 +397,10 @@ private struct ElementRow: View {
                 VStack(spacing: 0) {
                     ForEach(element.sortedEntries) { entry in
                         EntryRow(entry: entry, element: element)
-                            .padding(.horizontal, 14)
+                            .padding(.leading, 14)
+                            // Same inset as the chevron above, so score boxes
+                            // sit under the element's total.
+                            .padding(.trailing, 14 + 12 + 14)
                             .padding(.vertical, 10)
                         if entry.persistentModelID != element.sortedEntries.last?.persistentModelID {
                             Rectangle().fill(Theme.hairline).frame(height: 1)
@@ -452,6 +455,7 @@ private struct ElementRow: View {
                     .font(PopFont.make(size: 22, weight: .heavy))
                     .foregroundStyle(Theme.ink)
                     .monospacedDigit()
+                    .frame(width: 64)
             } else {
                 Text("Add score")
                     .font(PopFont.make(size: 12.5, weight: .heavy))
@@ -594,7 +598,7 @@ struct EntryRow: View {
 
             TextField("–", text: scoreBinding)
                 .keyboardType(.decimalPad)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(.center)
                 .font(PopFont.make(size: 22, weight: .heavy))
                 .monospacedDigit()
                 .foregroundStyle(entry.isGraded && !isDropped ? Theme.ink : Theme.muted)
