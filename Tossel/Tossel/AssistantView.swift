@@ -80,6 +80,7 @@ struct AssistantView: View {
             .background(Theme.paper.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
             .toolbar(.hidden, for: .navigationBar)
+            .popKeyboardDone()
             .safeAreaInset(edge: .top, spacing: 0) {
                 PopSheetBar(title: "Assistant", leadingTitle: "Close", leadingAction: { dismiss() })
             }

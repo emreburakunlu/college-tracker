@@ -68,6 +68,7 @@ struct PopSheet<Content: View>: View {
         }
         .background(Theme.paper.ignoresSafeArea())
         .tint(Theme.grape)
+        .popKeyboardDone()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(32)
@@ -304,5 +305,25 @@ struct PopDateChip: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Date, \(date.formatted(date: .long, time: .omitted))")
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+// MARK: - Keyboard
+
+extension View {
+    /// A "Done" button above the keyboard. The decimal pad has no return key,
+    /// so without this the keyboard can't be dismissed.
+    func popKeyboardDone() -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                                    to: nil, from: nil, for: nil)
+                }
+                .font(PopFont.make(size: 16, weight: .heavy))
+                .foregroundStyle(Theme.grape)
+            }
+        }
     }
 }

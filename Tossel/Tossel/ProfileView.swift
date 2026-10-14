@@ -45,6 +45,7 @@ struct ProfileView: View {
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.paper.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .popKeyboardDone()
             .safeAreaInset(edge: .top, spacing: 0) {
                 PopSheetBar(trailingTitle: "Done", trailingAction: { save() })
             }

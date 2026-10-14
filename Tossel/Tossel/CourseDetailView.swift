@@ -76,6 +76,7 @@ struct CourseDetailView: View {
             }
         }
         .popTabBarHidden()
+        .popKeyboardDone()
         .sheet(isPresented: $showingEditCourse) { CourseFormView(course: course) }
         .sheet(isPresented: $showingQuickAdd) { QuickAddSheet(preselectedCourse: course) }
         .sheet(isPresented: $showingImport) {
@@ -508,6 +509,7 @@ private struct ElementRow: View {
 struct EntryRow: View {
     @Bindable var entry: GradeEntry
     let element: GradeElement
+    @State private var showingEdit = false
 
     /// The auto-generated label ("Midterm 2") used when the entry has no custom name.
     private var autoLabel: String { element.label(for: entry) }
@@ -549,6 +551,7 @@ struct EntryRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            // The check button picks the status.
             Menu {
                 Picker("Status", selection: Binding(
                     get: { entry.status },
@@ -560,41 +563,43 @@ struct EntryRow: View {
                 }
             } label: {
                 Image(systemName: entry.status.systemImage)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(Theme.statusColor(entry.status))
-                    .frame(width: 28, height: 44)
+                    .frame(width: 32, height: 48)
+                    .contentShape(Rectangle())
             }
-            .menuStyle(.borderlessButton)
-            .accessibilityLabel("Status: \(entry.status.rawValue)")
+            .accessibilityLabel("Status: \(entry.status.rawValue). Change status")
 
-            VStack(alignment: .leading, spacing: 4) {
-                TextField(autoLabel, text: labelBinding)
-                    .font(PopFont.make(size: 15, weight: .heavy))
-                    .foregroundStyle(Theme.ink)
-                HStack(spacing: 6) {
-                    if entry.dueDate != nil {
-                        PopDateChip(date: dateBinding, small: true)
-                    } else {
-                        Button {
-                            entry.dueDate = Calendar.current.startOfDay(for: .now)
-                        } label: {
-                            Label("Add date", systemImage: "calendar.badge.plus")
-                                .font(PopFont.make(size: 13, weight: .heavy))
-                                .foregroundStyle(Theme.grape)
-                                .frame(height: 30)
+            // Everything else opens the same sheet as the Calendar tab.
+            Button { showingEdit = true } label: {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(entry.customLabel ?? autoLabel)
+                                .font(PopFont.make(size: 15, weight: .heavy))
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(1)
+                            if let weight = entry.weight, weight > 0 {
+                                tag("\(weight.trimmedString)%")
+                            }
+                            if isDropped {
+                                tag("dropped")
+                            }
                         }
-                        .buttonStyle(.plain)
+                        Text(entry.dueDate.map { $0.formatted(.dateTime.day().month(.abbreviated).year()) } ?? "No date")
+                            .font(PopFont.make(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.muted)
+                        Text(entry.status.rawValue)
+                            .font(PopFont.make(size: 12.5, weight: .heavy))
+                            .foregroundStyle(Theme.statusColor(entry.status))
                     }
-                    if let weight = entry.weight, weight > 0 {
-                        tag("\(weight.trimmedString)%")
-                    }
-                    if isDropped {
-                        tag("dropped")
-                    }
+                    Spacer(minLength: 0)
                 }
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .contentShape(Rectangle())
             }
-
-            Spacer()
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the details")
 
             TextField("–", text: scoreBinding)
                 .keyboardType(.decimalPad)
@@ -607,7 +612,7 @@ struct EntryRow: View {
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.chip))
                 .accessibilityLabel("Score")
         }
-        .contentShape(Rectangle())
+        .sheet(isPresented: $showingEdit) { EntryFormView(entry: entry) }
     }
 
     /// Graded, but not counting because of "best N of M".
