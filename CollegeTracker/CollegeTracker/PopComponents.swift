@@ -168,12 +168,13 @@ extension ButtonStyle where Self == PopPillButtonStyle {
 
 /// 58 pt tangerine circle with the hard shadow.
 struct PopFAB: View {
+    var systemImage = "plus"
     var accessibilityLabel = "Add"
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "plus")
+            Image(systemName: systemImage)
                 .font(.system(size: 24, weight: .heavy))
                 .foregroundStyle(Theme.ink)
                 .frame(width: 58, height: 58)

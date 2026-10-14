@@ -21,7 +21,6 @@ struct RootView: View {
     @State private var showingAddCourse = false
     @State private var showingQuickAdd = false
     @State private var showingImport = false
-    @State private var showingAddChoice = false
     @State private var showingAssistant = false
 
     private var profile: UserProfile? { profiles.first }
@@ -63,7 +62,7 @@ struct RootView: View {
                         .background(Theme.paper.ignoresSafeArea(edges: .top))
                 }
 
-                PopFAB(accessibilityLabel: fabLabel, action: add)
+                PopFAB(systemImage: "sparkles", accessibilityLabel: "Assistant") { showingAssistant = true }
                     .padding(.trailing, 22)
                     .padding(.bottom, tabBarLift + 22)
             }
@@ -87,10 +86,7 @@ struct RootView: View {
             .sheet(isPresented: $showingImport) {
                 if let activeSemester { SyllabusImportView(semester: activeSemester) }
             }
-            .confirmationDialog("Add a course", isPresented: $showingAddChoice, titleVisibility: .visible) {
-                Button("Import from a syllabus") { showingImport = true }
-                Button("Add by hand") { showingAddCourse = true }
-            }
+
             // Make sure the row exists before anything tries to bind to it —
             // creating it lazily inside a sheet builder would mutate the
             // context mid-render.
@@ -100,23 +96,26 @@ struct RootView: View {
         .tracksToday($today)
     }
 
-    /// "+" logs a score. Until there is something to log it into, it helps
-    /// set that up instead: no semester → Semesters tab, no courses → new course.
-    private func add() {
-        guard let semester = activeSemester else {
-            selectedTab = .semesters
-            return
-        }
-        if semester.courses.isEmpty {
-            showingAddChoice = true
+    /// Manual adding, next to the course list (the floating button is the assistant).
+    @ViewBuilder
+    private var addMenu: some View {
+        if let semester = activeSemester {
+            Menu {
+                Button { showingAddCourse = true } label: { Label("Add course by hand", systemImage: "plus") }
+                Button { showingImport = true } label: { Label("Import from a syllabus", systemImage: "doc.text.viewfinder") }
+                if !semester.courses.isEmpty {
+                    Button { showingQuickAdd = true } label: { Label("Log a score", systemImage: "number") }
+                }
+            } label: {
+                PopOutlinePill(title: "Add", systemImage: "plus")
+            }
+            .accessibilityLabel("Add")
         } else {
-            showingQuickAdd = true
+            Button { selectedTab = .semesters } label: {
+                PopOutlinePill(title: "Add semester", systemImage: "plus")
+            }
+            .buttonStyle(.plain)
         }
-    }
-
-    private var fabLabel: String {
-        guard let semester = activeSemester else { return "Add a semester" }
-        return semester.courses.isEmpty ? "Add a course" : "Add a score"
     }
 
     // MARK: - Greeting header
@@ -133,16 +132,6 @@ struct RootView: View {
                     .minimumScaleFactor(0.7)
             }
             Spacer()
-            Button { showingAssistant = true } label: {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 48, height: 48)
-                    .background(Circle().fill(Theme.white))
-                    .overlay(Circle().strokeBorder(Theme.ink, lineWidth: Theme.Border.button))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Assistant")
             Button { showingProfile = true } label: {
                 PopAvatar(profile: profile, size: 48)
             }
@@ -240,13 +229,17 @@ struct RootView: View {
 
     private var coursesSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            PopSectionHeader(title: activeSemester?.name ?? "Courses")
+            HStack(alignment: .center) {
+                Text(activeSemester?.name ?? "Courses").popText(.sectionTitle)
+                Spacer()
+                addMenu
+            }
 
             if let semester = activeSemester {
                 if semester.courses.isEmpty {
                     emptyCard(icon: "books.vertical",
                               title: "No courses yet",
-                              message: "Tap + to add your first course.")
+                              message: "Tap Add to enter one, or ask the assistant.")
                 } else {
                     ForEach(Array(semester.sortedCourses.enumerated()), id: \.element.id) { index, course in
                         NavigationLink(value: course) {
