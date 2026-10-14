@@ -1,0 +1,271 @@
+//
+//  PopForm.swift
+//  Tossel
+//
+//  Pop building blocks for form sheets (entry, semester, course): the sheet
+//  scaffold with Cancel / title / Save, a labelled card section, a bold
+//  text-field style and a chip picker. Replaces the stock iOS `Form`.
+//
+
+import SwiftUI
+
+// MARK: - Sheet scaffold
+
+/// Paper-coloured sheet: Cancel pill, centred title, Save pill, then a
+/// scrolling stack of `PopFormSection`s.
+struct PopSheet<Content: View>: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let title: String
+    var saveTitle = "Save"
+    var canSave = true
+    var onCancel: (() -> Void)? = nil
+    let onSave: () -> Void
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Button { (onCancel ?? { dismiss() })() } label: {
+                    PopOutlinePill(title: "Cancel")
+                }
+                .buttonStyle(.plain)
+
+                Text(title)
+                    .font(PopFont.make(size: 17, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(.isHeader)
+
+                Button(action: onSave) {
+                    Text(saveTitle)
+                        .font(PopFont.make(size: 14, weight: .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(Theme.tangerine))
+                        .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: Theme.Border.card))
+                }
+                .buttonStyle(.plain)
+                .disabled(!canSave)
+                .opacity(canSave ? 1 : 0.4)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 10)
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 20) {
+                    content()
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
+                .padding(.bottom, 32)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .background(Theme.paper.ignoresSafeArea())
+        .tint(Theme.grape)
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(32)
+    }
+}
+
+// MARK: - Section
+
+/// "SCORE" label over a white bordered card; optional footnote below.
+/// `fill` tints the card (e.g. lemon for notes).
+struct PopFormSection<Content: View, Header: View>: View {
+    var footer: String? = nil
+    var footerColor: Color = Theme.muted
+    var fill: Color = Theme.white
+    @ViewBuilder var content: () -> Content
+    @ViewBuilder var header: () -> Header
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header()
+            PopCard(fill: fill) {
+                VStack(alignment: .leading, spacing: 14) {
+                    content()
+                }
+                .padding(16)
+            }
+            if let footer {
+                Text(footer)
+                    .font(PopTextStyle.meta.font)
+                    .foregroundStyle(footerColor)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+            }
+        }
+    }
+}
+
+extension PopFormSection where Header == PopSectionLabel {
+    init(_ title: String, footer: String? = nil, footerColor: Color = Theme.muted,
+         fill: Color = Theme.white, @ViewBuilder content: @escaping () -> Content) {
+        self.footer = footer
+        self.footerColor = footerColor
+        self.fill = fill
+        self.content = content
+        self.header = { PopSectionLabel(title: title) }
+    }
+}
+
+extension PopFormSection where Header == EmptyView {
+    init(footer: String? = nil, footerColor: Color = Theme.muted,
+         fill: Color = Theme.white, @ViewBuilder content: @escaping () -> Content) {
+        self.footer = footer
+        self.footerColor = footerColor
+        self.fill = fill
+        self.content = content
+        self.header = { EmptyView() }
+    }
+}
+
+// MARK: - Rows and fields
+
+/// Hairline between rows inside a form card.
+struct PopRowDivider: View {
+    var body: some View {
+        Rectangle().fill(Theme.hairline).frame(height: 1)
+    }
+}
+
+extension View {
+    /// Bold ink text for fields inside a form card.
+    func popFieldText() -> some View {
+        self
+            .font(PopFont.make(size: 17, weight: .bold))
+            .foregroundStyle(Theme.ink)
+            .tint(Theme.grape)
+    }
+
+    /// Chip-coloured rounded field behind a text field.
+    func popFieldBox() -> some View {
+        self
+            .padding(.horizontal, 14)
+            .frame(minHeight: 46)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.chip))
+    }
+}
+
+/// Row label on the left, trailing control on the right.
+struct PopFormRow<Trailing: View>: View {
+    let title: String
+    var subtitle: String? = nil
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(PopFont.make(size: 16, weight: .heavy)).foregroundStyle(Theme.ink)
+                if let subtitle {
+                    Text(subtitle).font(PopTextStyle.caption.font).foregroundStyle(Theme.muted)
+                }
+            }
+            Spacer(minLength: 8)
+            trailing()
+        }
+        .frame(minHeight: 44)
+    }
+}
+
+/// A row of selectable chips ("Studying", "Weighted") — replaces pickers.
+struct PopChipPicker<Value: Hashable>: View {
+    let options: [Value]
+    @Binding var selection: Value
+    let title: (Value) -> String
+    var systemImage: ((Value) -> String)? = nil
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row
+            ScrollView(.horizontal, showsIndicators: false) { row }
+        }
+    }
+
+    private var row: some View {
+        HStack(spacing: 8) {
+            ForEach(options, id: \.self) { option in
+                Button { selection = option } label: {
+                    PopChip(title: title(option),
+                            systemImage: systemImage?(option),
+                            isSelected: option == selection)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(option == selection ? .isSelected : [])
+            }
+        }
+    }
+}
+
+/// Full-width button row inside a card ("+ Add Quiz").
+struct PopAddRow: View {
+    let title: String
+    var systemImage = "plus.circle.fill"
+    var color: Color = Theme.grape
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(PopFont.make(size: 15, weight: .heavy))
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Top bar for sheets that aren't forms
+
+/// Cancel/Close pill on the left, optional centred title, optional trailing
+/// action. Used by the profile, assistant and import sheets in place of the
+/// stock navigation bar.
+struct PopSheetBar: View {
+    var title: String? = nil
+    var leadingTitle: String? = nil
+    var leadingAction: (() -> Void)? = nil
+    var trailingTitle: String? = nil
+    var trailingAction: (() -> Void)? = nil
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let leadingTitle, let leadingAction {
+                Button(action: leadingAction) { PopOutlinePill(title: leadingTitle) }
+                    .buttonStyle(.plain)
+            }
+            if let title {
+                Text(title)
+                    .font(PopFont.make(size: 17, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(.isHeader)
+            } else {
+                Spacer(minLength: 0)
+            }
+            if let trailingTitle, let trailingAction {
+                Button(action: trailingAction) {
+                    Text(trailingTitle)
+                        .font(PopFont.make(size: 14, weight: .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(Theme.tangerine))
+                        .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: Theme.Border.card))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+        .padding(.bottom, 8)
+        .background(Theme.paper)
+    }
+}

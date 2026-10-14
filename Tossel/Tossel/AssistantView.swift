@@ -79,12 +79,9 @@ struct AssistantView: View {
             }
             .background(Theme.paper.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
-            .navigationTitle("Assistant")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
-                }
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                PopSheetBar(title: "Assistant", leadingTitle: "Close", leadingAction: { dismiss() })
             }
             .sheet(item: $reviewing) { item in
                 CourseFormView(semester: activeSemester, importDraft: item.draft)

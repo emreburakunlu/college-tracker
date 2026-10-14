@@ -19,29 +19,17 @@ struct SemesterFormView: View {
     private var isEditing: Bool { semester != nil }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Semester") {
-                    TextField("Name (e.g. Semester 5, Fall 2026)", text: $name)
-                        .textInputAutocapitalization(.words)
-                }
+        PopSheet(title: isEditing ? "Edit semester" : "New semester",
+                 canSave: !name.trimmingCharacters(in: .whitespaces).isEmpty,
+                 onSave: save) {
+            PopFormSection("Semester") {
+                TextField("Name (e.g. Semester 5, Fall 2026)", text: $name)
+                    .textInputAutocapitalization(.words)
+                    .popFieldText()
+                    .popFieldBox()
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.paper.ignoresSafeArea())
-            .navigationTitle(isEditing ? "Edit Semester" : "New Semester")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save)
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-            .onAppear { if let semester { name = semester.name } }
         }
-        .tint(Theme.grape)
+        .onAppear { if let semester { name = semester.name } }
     }
 
     private func save() {

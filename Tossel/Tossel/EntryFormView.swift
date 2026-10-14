@@ -31,42 +31,29 @@ struct EntryFormView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Score") {
-                    HStack {
-                        Text("Score")
-                        Spacer()
-                        TextField("—", text: $scoreText)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 80)
-                    }
-                }
-
-                Section("Status & Date") {
-                    Picker("Status", selection: $status) {
-                        ForEach(StudyStatus.allCases) { s in
-                            Label(s.rawValue, systemImage: s.systemImage).tag(s)
-                        }
-                    }
-                    DatePicker("Date", selection: $date, displayedComponents: .date)
+        PopSheet(title: title, onSave: save) {
+            PopFormSection("Score") {
+                PopFormRow(title: "Score") {
+                    TextField("—", text: $scoreText)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .popFieldText()
+                        .padding(.horizontal, 12)
+                        .frame(width: 100, height: 44)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.chip))
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.paper.ignoresSafeArea())
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save)
+
+            PopFormSection("Status & date") {
+                PopChipPicker(options: StudyStatus.allCases, selection: $status,
+                              title: { $0.rawValue })
+                PopRowDivider()
+                PopFormRow(title: "Date") {
+                    DatePicker("Date", selection: $date, displayedComponents: .date)
+                        .labelsHidden()
                 }
             }
         }
-        .tint(Theme.grape)
     }
 
     private func save() {

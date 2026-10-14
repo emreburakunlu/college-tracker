@@ -47,11 +47,9 @@ struct SyllabusImportView: View {
                     .padding(.horizontal, 24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .background(Theme.paper.ignoresSafeArea())
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { work?.cancel(); dismiss() }
-                        }
+                    .toolbar(.hidden, for: .navigationBar)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        PopSheetBar(leadingTitle: "Cancel", leadingAction: { work?.cancel(); dismiss() })
                     }
             }
             .tint(Theme.grape)

@@ -106,119 +106,101 @@ struct CourseFormView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if let importDraft {
-                    importSection(importDraft)
-                }
+        PopSheet(title: isEditing ? "Edit course" : "New course",
+                 canSave: !(code.trimmingCharacters(in: .whitespaces).isEmpty &&
+                            name.trimmingCharacters(in: .whitespaces).isEmpty),
+                 onSave: save) {
+            if let importDraft {
+                importSection(importDraft)
+            }
 
-                Section("Course") {
-                    TextField("Code (e.g. CENG214)", text: $code)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.characters)
-                    TextField("Name (e.g. Logic Design)", text: $name)
-                        .textInputAutocapitalization(.words)
-                    TextField("Credit (e.g. 4)", text: $creditText)
-                        .keyboardType(.decimalPad)
-                    TextField("Instructor (optional)", text: $instructor)
-                        .textInputAutocapitalization(.words)
-                }
+            PopFormSection("Course") {
+                courseField("Code (e.g. CENG214)", text: $code, capitalization: .characters)
+                courseField("Name (e.g. Logic Design)", text: $name, capitalization: .words)
+                courseField("Credit (e.g. 4)", text: $creditText, keyboard: .decimalPad)
+                courseField("Instructor (optional)", text: $instructor, capitalization: .words)
+            }
 
-                Section {
-                    Picker("Scoring", selection: $scoringMode.animation()) {
-                        ForEach(ScoringMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                } header: {
-                    Text("How This Course Is Graded")
-                } footer: {
-                    Text(scoringMode.explanation)
-                }
+            PopFormSection("How this course is graded", footer: scoringMode.explanation) {
+                PopChipPicker(options: ScoringMode.allCases,
+                              selection: $scoringMode.animation(),
+                              title: { $0.rawValue })
+            }
 
-                ForEach($drafts) { $draft in
-                    elementSection($draft)
-                }
+            ForEach($drafts) { $draft in
+                elementSection($draft)
+            }
 
-                Section {
-                    ForEach(remainingStandard) { cat in
-                        Button { addElement(cat) } label: {
-                            Label("Add \(cat.rawValue)", systemImage: "plus.circle.fill")
-                                .foregroundStyle(Theme.grape)
-                        }
-                    }
-                    Button { addElement(.custom) } label: {
-                        Label("Add custom element", systemImage: "sparkles")
-                            .foregroundStyle(Theme.grape)
-                    }
-                } header: {
-                    Text(drafts.isEmpty ? "Grade Elements" : "Add Another Element")
-                } footer: {
-                    if drafts.isEmpty {
-                        Text("Add the elements that apply to this course. Only what you add affects the grade. Use a custom element for anything else — a project, a presentation, attendance.")
+            PopFormSection(drafts.isEmpty ? "Grade elements" : "Add another element",
+                           footer: drafts.isEmpty
+                           ? "Add the elements that apply to this course. Only what you add affects the grade. Use a custom element for anything else — a project, a presentation, attendance."
+                           : nil) {
+                ForEach(remainingStandard) { cat in
+                    PopAddRow(title: "Add \(cat.rawValue)") { addElement(cat) }
+                }
+                PopAddRow(title: "Add custom element", systemImage: "sparkles") { addElement(.custom) }
+            }
+
+            if !drafts.isEmpty && !usesDirectSum {
+                let balanced = abs(totalWeight - 100) < 0.01
+                PopFormSection(footer: balanced ? nil
+                               : "Element weights add up to \(totalWeight.trimmedString)%. They should total 100% (bonus elements don't count).",
+                               footerColor: Theme.tangerine) {
+                    PopFormRow(title: "Total weight") {
+                        Text("\(totalWeight.trimmedString)%")
+                            .font(PopFont.make(size: 18, weight: .heavy).monospacedDigit())
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 34)
+                            .background(Capsule().fill(balanced ? Theme.mint : Theme.lemon))
+                            .overlay(Capsule().strokeBorder(Theme.ink, lineWidth: Theme.Border.card))
                     }
                 }
+            }
 
-                if !drafts.isEmpty && !usesDirectSum {
-                    Section {
-                        HStack {
-                            Text("Total weight")
-                            Spacer()
-                            Text("\(totalWeight.trimmedString)%")
-                                .font(.headline.monospacedDigit())
-                                .foregroundStyle(abs(totalWeight - 100) < 0.01 ? Theme.mint : Theme.tangerine)
-                        }
-                    } footer: {
-                        if abs(totalWeight - 100) >= 0.01 {
-                            Text("Element weights add up to \(totalWeight.trimmedString)%. They should total 100% (bonus elements don't count).")
-                                .foregroundStyle(Theme.tangerine)
-                        }
-                    }
-                }
-
-                Section {
-                    Toggle("Letter grade entered", isOn: $hasLetter.animation())
-                    if hasLetter {
-                        Picker("Letter grade", selection: $letter) {
-                            ForEach(LetterGrade.allCases) { g in
-                                Text(g.isPassFail
-                                     ? "\(g.rawValue)  (pass/fail)"
-                                     : "\(g.rawValue)  (\(g.points.gpaString))")
-                                    .tag(g)
+            PopFormSection("Final grade",
+                           footer: "Enter the final letter grade yourself once the course is finalized. GPA is calculated from this letter.") {
+                Toggle("Letter grade entered", isOn: $hasLetter.animation())
+                    .toggleStyle(.pop)
+                    .font(PopFont.make(size: 16, weight: .heavy))
+                    .foregroundStyle(Theme.ink)
+                if hasLetter {
+                    PopRowDivider()
+                    PopFormRow(title: "Letter grade") {
+                        Menu {
+                            Picker("Letter grade", selection: $letter) {
+                                ForEach(LetterGrade.allCases) { g in
+                                    Text(g.isPassFail
+                                         ? "\(g.rawValue)  (pass/fail)"
+                                         : "\(g.rawValue)  (\(g.points.gpaString))")
+                                        .tag(g)
+                                }
                             }
+                        } label: {
+                            PopOutlinePill(title: letter.rawValue, systemImage: "chevron.up.chevron.down")
                         }
                     }
-                } header: {
-                    Text("Final Grade")
-                } footer: {
-                    Text("Enter the final letter grade yourself once the course is finalized. GPA is calculated from this letter.")
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.paper.ignoresSafeArea())
-            .navigationTitle(isEditing ? "Edit Course" : "New Course")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save)
-                        .disabled(code.trimmingCharacters(in: .whitespaces).isEmpty &&
-                                  name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-            .onAppear(perform: load)
         }
-        .tint(Theme.grape)
+        .onAppear(perform: load)
+    }
+
+    private func courseField(_ placeholder: String, text: Binding<String>,
+                             capitalization: TextInputAutocapitalization = .never,
+                             keyboard: UIKeyboardType = .default) -> some View {
+        TextField(placeholder, text: text)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(capitalization)
+            .keyboardType(keyboard)
+            .popFieldText()
+            .popFieldBox()
     }
 
     // MARK: Import notes
 
     private func importSection(_ draft: SyllabusImport.CourseDraft) -> some View {
-        Section {
+        PopFormSection(fill: Theme.lemonTint) {
             VStack(alignment: .leading, spacing: 6) {
                 Label("Filled in from \(draft.sourceDescription)", systemImage: "doc.text.viewfinder")
                     .font(PopFont.make(size: 15, weight: .heavy))
@@ -229,14 +211,12 @@ struct CourseFormView: View {
                     .font(PopTextStyle.meta.font)
                     .foregroundStyle(Theme.muted)
             }
-            .padding(.vertical, 4)
             ForEach(importNotes, id: \.self) { note in
                 Label(note, systemImage: "exclamationmark.circle")
                     .font(PopTextStyle.meta.font)
                     .foregroundStyle(Theme.ink)
             }
         }
-        .listRowBackground(Theme.lemonTint)
     }
 
     // MARK: Element section
@@ -244,7 +224,7 @@ struct CourseFormView: View {
     @ViewBuilder
     private func elementSection(_ draft: Binding<ElementDraft>) -> some View {
         let d = draft.wrappedValue
-        Section {
+        PopFormSection {
             HStack(spacing: 10) {
                 if d.category == .custom {
                     Menu {
@@ -253,76 +233,111 @@ struct CourseFormView: View {
                         }
                     } label: {
                         Image(systemName: d.customIcon ?? GradeCategory.custom.systemImage)
-                            .font(.headline)
-                            .frame(width: 28)
+                            .font(.system(size: 16, weight: .heavy))
+                            .foregroundStyle(Theme.ink)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(Theme.chip))
                     }
                     .accessibilityLabel("Choose icon")
                     TextField("Name (e.g. Term Project)", text: draft.customName)
-                        .font(.headline)
                         .textInputAutocapitalization(.words)
+                        .popFieldText()
                 } else {
                     Label(d.category.rawValue, systemImage: d.category.systemImage)
-                        .font(.headline)
+                        .font(PopFont.make(size: 18, weight: .heavy))
+                        .foregroundStyle(Theme.ink)
                 }
                 Spacer()
                 if usesDirectSum {
-                    Text("scores added up")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text("scores added up").font(PopTextStyle.caption.font).foregroundStyle(Theme.muted)
                 } else if d.itemized {
                     Text("\(d.effectiveWeight.trimmedString)%")
-                        .font(.body.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .font(PopFont.make(size: 17, weight: .heavy).monospacedDigit())
+                        .foregroundStyle(Theme.muted)
                         .accessibilityLabel("Weight \(d.effectiveWeight.trimmedString) percent, from the items")
                 } else {
-                    TextField("0", text: draft.weightText)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 56)
-                    Text("%").foregroundStyle(.secondary)
+                    weightField(draft.weightText, width: 50)
+                    Text("%").font(PopFont.make(size: 17, weight: .heavy)).foregroundStyle(Theme.muted)
                 }
             }
 
             ForEach(Array(d.entries.enumerated()), id: \.element.id) { index, _ in
+                PopRowDivider()
                 entryRow(draft: draft, index: index)
             }
 
-            Button {
+            PopRowDivider()
+            PopAddRow(title: "Add new \(d.name)", systemImage: "plus.circle") {
                 withAnimation { draft.wrappedValue.entries.append(EntryDraft()) }
-            } label: {
-                Label("Add new \(d.name)", systemImage: "plus.circle")
-                    .font(.subheadline)
             }
 
-            DisclosureGroup(isExpanded: draft.showsRules) {
+            PopRowDivider()
+            Button {
+                withAnimation { draft.showsRules.wrappedValue.toggle() }
+            } label: {
+                HStack {
+                    Label(d.hasRules ? "Rules · \(ruleSummary(d))" : "Rules",
+                          systemImage: "slider.horizontal.3")
+                        .font(PopFont.make(size: 15, weight: .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(2)
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 13, weight: .heavy))
+                        .foregroundStyle(Theme.muted)
+                        .rotationEffect(.degrees(d.showsRules ? 180 : 0))
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if d.showsRules {
                 rules(draft)
-            } label: {
-                Label(d.hasRules ? "Rules · \(ruleSummary(d))" : "Rules",
-                      systemImage: "slider.horizontal.3")
-                    .font(.subheadline)
             }
 
-            Button(role: .destructive) {
+            PopRowDivider()
+            PopAddRow(title: "Remove \(d.name)", systemImage: "trash", color: Theme.danger) {
                 withAnimation { drafts.removeAll { $0.id == d.id } }
-            } label: {
-                Label("Remove \(d.name)", systemImage: "trash")
-                    .font(.subheadline)
             }
-        } header: {
-            Text(d.isBonus ? "\(d.name) · bonus" : d.name)
         }
+    }
+
+    private func weightField(_ text: Binding<String>, width: CGFloat) -> some View {
+        TextField("0", text: text)
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.trailing)
+            .popFieldText()
+            .padding(.horizontal, 8)
+            .frame(width: width + 16, height: 40)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.chip))
+    }
+
+    private func stepperButton(_ systemImage: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 13, weight: .heavy))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Theme.chip))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
     }
 
     @ViewBuilder
     private func rules(_ draft: Binding<ElementDraft>) -> some View {
         let d = draft.wrappedValue
         if d.entries.count > 1 && !d.itemized {
-            Stepper(value: draft.dropLowest, in: 0...(d.entries.count - 1)) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(d.dropLowest == 0
-                         ? "All \(d.entries.count) count"
-                         : "Best \(d.entries.count - d.dropLowest) of \(d.entries.count) count")
-                    Text("Drop the lowest scores").font(.caption).foregroundStyle(.secondary)
+            PopFormRow(title: d.dropLowest == 0
+                       ? "All \(d.entries.count) count"
+                       : "Best \(d.entries.count - d.dropLowest) of \(d.entries.count) count",
+                       subtitle: "Drop the lowest scores") {
+                HStack(spacing: 0) {
+                    stepperButton("minus", enabled: d.dropLowest > 0) { draft.dropLowest.wrappedValue -= 1 }
+                    stepperButton("plus", enabled: d.dropLowest < d.entries.count - 1) { draft.dropLowest.wrappedValue += 1 }
                 }
             }
         }
@@ -344,31 +359,32 @@ struct CourseFormView: View {
                         }
                     }
                 })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Different % for each item")
-                    Text("e.g. HW1 5%, HW2 15%").font(.caption).foregroundStyle(.secondary)
-                }
+                ruleLabel("Different % for each item", "e.g. HW1 5%, HW2 15%")
             }
+            .toggleStyle(.pop)
         }
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Minimum to pass")
-                Text(usesDirectSum ? "Points needed in this element" : "Score needed in this element, out of 100")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
+        PopFormRow(title: "Minimum to pass",
+                   subtitle: usesDirectSum ? "Points needed in this element" : "Score needed in this element, out of 100") {
             TextField("none", text: draft.minimumText)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
-                .frame(width: 64)
+                .popFieldText()
+                .padding(.horizontal, 8)
+                .frame(width: 80, height: 40)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.chip))
         }
         if !usesDirectSum {
             Toggle(isOn: draft.isBonus) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Bonus (extra credit)")
-                    Text("Added on top; not part of the 100%").font(.caption).foregroundStyle(.secondary)
-                }
+                ruleLabel("Bonus (extra credit)", "Added on top; not part of the 100%")
             }
+            .toggleStyle(.pop)
+        }
+    }
+
+    private func ruleLabel(_ title: String, _ subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(PopFont.make(size: 16, weight: .heavy)).foregroundStyle(Theme.ink)
+            Text(subtitle).font(PopTextStyle.caption.font).foregroundStyle(Theme.muted)
         }
     }
 
@@ -389,56 +405,59 @@ struct CourseFormView: View {
         let label = d.entries[index].label ?? auto
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text(label).font(.subheadline.weight(.medium))
+                Text(label).font(PopFont.make(size: 16, weight: .heavy)).foregroundStyle(Theme.ink)
                 if d.entries[index].date != nil {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 4) {
                         DatePicker("", selection: Binding(
                             get: { entries.wrappedValue[index].date ?? .now },
                             set: { entries.wrappedValue[index].date = $0 }
                         ), displayedComponents: .date)
                             .labelsHidden()
-                            .font(.caption)
                         Button {
                             entries.wrappedValue[index].date = nil
                         } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted)
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(Theme.muted)
+                                .frame(width: 44, height: 44)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Remove date")
                     }
+                    .padding(.vertical, -6)
                 } else {
                     Button {
                         entries.wrappedValue[index].date = Calendar.current.startOfDay(for: .now)
                     } label: {
-                        Label("Add date", systemImage: "calendar.badge.plus").font(.caption)
+                        Label("Add date", systemImage: "calendar.badge.plus")
+                            .font(PopFont.make(size: 13, weight: .heavy))
+                            .foregroundStyle(Theme.grape)
+                            .frame(minHeight: 36)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                 }
             }
             Spacer()
             if d.itemized && !usesDirectSum {
-                TextField("0", text: entries[index].weightText)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 48)
+                weightField(entries[index].weightText, width: 40)
                     .accessibilityLabel("\(label) weight")
-                Text("%").foregroundStyle(.secondary)
+                Text("%").font(PopFont.make(size: 17, weight: .heavy)).foregroundStyle(Theme.muted)
             }
             if d.entries.count > 1 {
-                Button(role: .destructive) {
+                Button {
                     withAnimation {
                         draft.wrappedValue.entries.remove(at: index)
                         draft.wrappedValue.dropLowest = min(draft.wrappedValue.dropLowest,
                                                             max(draft.wrappedValue.entries.count - 1, 0))
                     }
                 } label: {
-                    Image(systemName: "minus.circle.fill").foregroundStyle(Theme.danger)
+                    Image(systemName: "minus.circle.fill")
+                        .foregroundStyle(Theme.danger)
+                        .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remove \(label)")
             }
         }
-        .padding(.vertical, 2)
     }
 
     // MARK: Mutations

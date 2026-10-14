@@ -44,12 +44,9 @@ struct ProfileView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.paper.ignoresSafeArea())
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { save() }
-                        .font(PopFont.make(size: 16, weight: .heavy))
-                }
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                PopSheetBar(trailingTitle: "Done", trailingAction: { save() })
             }
             .onChange(of: photoItem) { _, item in
                 loadPhoto(item)
