@@ -109,12 +109,34 @@ struct CourseDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 // Ungraded: white so the dash stands out on the coloured card.
-                PopGradeBadge(grade: course.letterGrade,
-                              fillOverride: course.letterGrade == nil ? Theme.white : nil,
-                              size: 68, bordered: true)
+                // Tap to record the grade the teacher actually gave, which can
+                // differ from the calculated average.
+                Menu {
+                    Picker("Letter grade", selection: letterBinding) {
+                        Text("No grade yet").tag(String?.none)
+                        ForEach(LetterGrade.allCases) { g in
+                            Text(g.rawValue).tag(Optional(g.rawValue))
+                        }
+                    }
+                } label: {
+                    PopGradeBadge(grade: course.letterGrade,
+                                  fillOverride: course.letterGrade == nil ? Theme.white : nil,
+                                  size: 68, bordered: true)
+                }
+                .accessibilityLabel("Final letter grade: \(course.letterGrade?.rawValue ?? "none")")
+                .accessibilityHint("Opens a menu to change the letter grade")
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var letterBinding: Binding<String?> {
+        Binding(get: { course.letterGradeRaw },
+                set: { raw in
+                    let previous = course.letterGradeRaw
+                    course.letterGradeRaw = raw
+                    GradeRevealCenter.shared.gradeSaved(on: course, previous: previous)
+                })
     }
 
     /// "CENG212 · 3 CREDITS"
