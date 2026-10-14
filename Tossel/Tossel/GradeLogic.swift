@@ -250,7 +250,10 @@ extension Course {
 
 extension Semester {
     var sortedCourses: [Course] {
-        courses.sorted { $0.createdAt < $1.createdAt }
+        courses.sorted {
+            let order = $0.code.localizedStandardCompare($1.code)
+            return order == .orderedSame ? $0.createdAt < $1.createdAt : order == .orderedAscending
+        }
     }
 
     var totalCredits: Double {
