@@ -269,3 +269,40 @@ struct PopSheetBar: View {
         .background(Theme.paper)
     }
 }
+
+// MARK: - Date chip
+
+/// Date shown as a chip with one fixed format ("22 Oct 2026"); tapping it
+/// opens the system date picker. The compact `DatePicker` alone changes
+/// width and format with the date, which left rows misaligned.
+struct PopDateChip: View {
+    @Binding var date: Date
+    var small = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "calendar")
+                .font(.system(size: small ? 11 : 13, weight: .heavy))
+            Text(date.formatted(.dateTime.day().month(.abbreviated).year()))
+                .font(PopFont.make(size: small ? 13 : 15, weight: .heavy))
+                .monospacedDigit()
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 10)
+        .frame(height: small ? 30 : 36)
+        .background(Capsule().fill(Theme.chip))
+        .overlay {
+            // Invisible picker on top: it still receives the tap.
+            DatePicker("", selection: $date, displayedComponents: .date)
+                .labelsHidden()
+                .fixedSize()
+                .scaleEffect(x: 2, y: 1.4)
+                .colorMultiply(.clear)
+                .clipped()
+        }
+        .clipShape(Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Date, \(date.formatted(date: .long, time: .omitted))")
+        .accessibilityAddTraits(.isButton)
+    }
+}

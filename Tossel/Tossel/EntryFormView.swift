@@ -49,8 +49,7 @@ struct EntryFormView: View {
                               title: { $0.rawValue })
                 PopRowDivider()
                 PopFormRow(title: "Date") {
-                    DatePicker("Date", selection: $date, displayedComponents: .date)
-                        .labelsHidden()
+                    PopDateChip(date: $date)
                 }
             }
         }

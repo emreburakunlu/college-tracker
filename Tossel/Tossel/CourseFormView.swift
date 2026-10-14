@@ -408,11 +408,10 @@ struct CourseFormView: View {
                 Text(label).font(PopFont.make(size: 16, weight: .heavy)).foregroundStyle(Theme.ink)
                 if d.entries[index].date != nil {
                     HStack(spacing: 4) {
-                        DatePicker("", selection: Binding(
+                        PopDateChip(date: Binding(
                             get: { entries.wrappedValue[index].date ?? .now },
                             set: { entries.wrappedValue[index].date = $0 }
-                        ), displayedComponents: .date)
-                            .labelsHidden()
+                        ), small: true)
                         Button {
                             entries.wrappedValue[index].date = nil
                         } label: {
@@ -423,7 +422,6 @@ struct CourseFormView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("Remove date")
                     }
-                    .padding(.vertical, -6)
                 } else {
                     Button {
                         entries.wrappedValue[index].date = Calendar.current.startOfDay(for: .now)

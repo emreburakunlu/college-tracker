@@ -563,25 +563,23 @@ struct EntryRow: View {
             .menuStyle(.borderlessButton)
             .accessibilityLabel("Status: \(entry.status.rawValue)")
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 TextField(autoLabel, text: labelBinding)
                     .font(PopFont.make(size: 15, weight: .heavy))
                     .foregroundStyle(Theme.ink)
                 HStack(spacing: 6) {
                     if entry.dueDate != nil {
-                        DatePicker("", selection: dateBinding, displayedComponents: .date)
-                            .labelsHidden()
-                            .datePickerStyle(.compact)
-                            .fixedSize()
-                            .scaleEffect(0.85, anchor: .leading)
+                        PopDateChip(date: dateBinding, small: true)
                     } else {
                         Button {
                             entry.dueDate = Calendar.current.startOfDay(for: .now)
                         } label: {
                             Label("Add date", systemImage: "calendar.badge.plus")
-                                .font(PopFont.make(size: 13, weight: .semibold))
+                                .font(PopFont.make(size: 13, weight: .heavy))
+                                .foregroundStyle(Theme.grape)
+                                .frame(height: 30)
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.plain)
                     }
                     if let weight = entry.weight, weight > 0 {
                         tag("\(weight.trimmedString)%")
