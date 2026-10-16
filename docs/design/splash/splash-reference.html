@@ -1,0 +1,272 @@
+<title>Tossel Splash Preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&display=swap">
+<style>
+  /* Layout: one phone-shaped stage, controls underneath. Colors are the app's Pop tokens. */
+  :root {
+    --bg: #ECE8F4;
+    --fg: #1A1530;
+    --muted: #5B5470;
+    --panel: #FFFFFF;
+    --line: #1A1530;
+    --grape: #7B4DFF;
+    --paper: #FAF8F5;
+    --font: "Bricolage Grotesque", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #14102A; --fg: #F3EFFA; --muted: #B3ABC9; --panel: #221C3D; --line: #F3EFFA; color-scheme: dark; }
+  }
+  :root[data-theme="dark"] { --bg: #14102A; --fg: #F3EFFA; --muted: #B3ABC9; --panel: #221C3D; --line: #F3EFFA; color-scheme: dark; }
+
+  body {
+    background: var(--bg); color: var(--fg); font-family: var(--font);
+    padding-block: 20px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  main { max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  h1 { font-size: 22px; font-weight: 800; margin: 0; letter-spacing: -0.02em; }
+  .sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .stage {
+    border: 3px solid var(--line); border-radius: 36px; overflow: hidden; background: #7B4DFF;
+    box-shadow: 6px 6px 0 var(--line); aspect-ratio: 390 / 844; width: 100%;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  .controls { display: flex; flex-direction: column; gap: 12px; background: var(--panel); border: 2px solid var(--line); border-radius: 18px; padding: 14px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  button {
+    font: inherit; font-weight: 800; font-size: 15px; color: #1A1530; background: #FFD23F;
+    border: 2.5px solid #1A1530; border-radius: 14px; padding: 8px 16px; cursor: pointer;
+    box-shadow: 3px 3px 0 #1A1530;
+  }
+  button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1A1530; }
+  button.alt { background: #B9A3FF; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--grape); outline-offset: 2px; }
+  input[type=range] { flex: 1; min-width: 0; accent-color: var(--grape); }
+  .t { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--muted); font-size: 14px; min-width: 3.6em; text-align: right; }
+  label { font-weight: 700; font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  .note { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0; }
+</style>
+
+<main>
+  <header>
+    <h1>Tossel splash preview</h1>
+    <p class="sub">Version 3: grape background, app-style confetti, Bricolage Grotesque. Not in the Swift code yet. Confetti is random on every replay.</p>
+  </header>
+
+  <div class="stage"><canvas id="cv" width="780" height="1688" aria-label="Splash animation preview"></canvas></div>
+
+  <div class="controls">
+    <div class="row">
+      <button id="replay" type="button">Replay</button>
+      <button id="pause" type="button" class="alt">Pause</button>
+      <label><input type="checkbox" id="slow"> Slow-mo (0.3×)</label>
+      <label><input type="checkbox" id="off"> Cap falls off screen</label>
+    </div>
+    <div class="row">
+      <input type="range" id="scrub" min="0" max="3.3" step="0.01" value="0" aria-label="Scrub timeline">
+      <span class="t" id="tl">0.00 s</span>
+    </div>
+    <p class="note">Cap is thrown at 0.00 s, hangs mid-screen at 0.86 s while confetti fires from both sides, hits the bottom at 1.47 s, app fades in at 3.30 s.</p>
+  </div>
+</main>
+
+<script>
+(() => {
+  const W = 390, H = 844;
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const K = cv.width / W;
+  const C = { ink:'#1A1530', paper:'#FAF8F5', white:'#FFFFFF', muted:'#5B5470', grape:'#7B4DFF', mint:'#27C28A', tangerine:'#FF7A2F', lemon:'#FFD23F', lilac:'#B9A3FF' };
+
+  // ---- physics: one gravity for everything the cap does ----
+  const G = 1900;                         // px/s^2
+  const capSide = Math.min(W * .78, 330);
+  const L = {
+    launch: { x: W*.42, y: H + capSide*.6 },   // starts below the screen
+    apex:   { x: W*.50, y: H*.40 },            // stops in the middle
+    ground: { x: W*.52, y: H*.82 },            // where it lands
+    wordY:  H*.58
+  };
+  const vy0   = Math.sqrt(2*G*(L.launch.y - L.apex.y));   // launch speed so it just reaches the apex
+  const riseT = vy0 / G;
+  const fallT = Math.sqrt(2*(L.ground.y - L.apex.y) / G);
+  const landT = riseT + fallT;
+  const vImpact = G * fallT;
+  const OFFY = H + capSide*.7;                             // fully below the screen
+  const offT = riseT + Math.sqrt(2*(OFFY - L.apex.y) / G); // when it has dropped out of view
+  const T = { burst: riseT, wordmark: landT - .05, total: 3.3 };
+
+  // bounces after landing (restitution .32) and the impacts that squash the cap
+  const bounces = [], impacts = [{ t: landT, k: 1 }];
+  { let v = vImpact*.32, t0 = landT;
+    while (v > 50) { const d = 2*v/G; bounces.push({ t0, d, v }); t0 += d; impacts.push({ t: t0, k: v/vImpact }); v *= .32; } }
+
+  // constant spin in the air: two turns, ending flat at the icon's -8 degrees
+  const omega = (720 - 8 + 40) / landT;
+
+  const base = new Path2D('M328 553V696Q512 809 697 696V553');
+  const board = new Path2D('M512 256L881 445L512 635L143 445Z');
+  const cord = new Path2D('M809 486V681');
+  const bead = new Path2D(); bead.arc(809, 722, 41, 0, Math.PI*2);
+
+  function drawCap(tassel) {
+    ctx.lineWidth = 26; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = C.ink;
+    ctx.save(); ctx.translate(26, 26);
+    for (const p of [base, board]) { ctx.fillStyle = C.ink; ctx.fill(p); ctx.stroke(p); }
+    ctx.restore();
+    ctx.fillStyle = C.tangerine; ctx.fill(base); ctx.stroke(base);
+    ctx.fillStyle = C.lemon; ctx.fill(board); ctx.stroke(board);
+    ctx.save();
+    ctx.translate(809, 486); ctx.rotate(tassel * Math.PI/180); ctx.translate(-809, -486);
+    ctx.stroke(cord);
+    ctx.fillStyle = C.mint; ctx.fill(bead); ctx.stroke(bead);
+    ctx.restore();
+  }
+
+  function pose(t, off) {
+    let cx, cy, squash = 0, rot;
+    if (t < riseT) {
+      cx = L.launch.x + (L.apex.x - L.launch.x)*(t/riseT);
+      cy = L.launch.y - (vy0*t - .5*G*t*t);
+    } else if (off || t < landT) {
+      const tau = t - riseT, span = off ? offT - riseT : fallT;
+      cx = L.apex.x + (L.ground.x - L.apex.x)*Math.min(1, tau/fallT);
+      cy = L.apex.y + .5*G*tau*tau;
+    } else {
+      cx = L.ground.x; cy = L.ground.y;
+      for (const b of bounces) { const u = t - b.t0; if (u >= 0 && u < b.d) cy -= b.v*u - .5*G*u*u; }
+    }
+    if (t < landT || off) rot = -40 + omega*t;
+    else rot = 712 + 3*Math.exp(-6*(t-landT))*Math.sin(14*(t-landT));
+    if (!off) for (const im of impacts) { const s = t - im.t; if (s >= 0) squash += .13*im.k*Math.exp(-9*s)*Math.cos(16*s); }
+    const after = Math.max(0, t - (off ? riseT : landT));
+    const tassel = 18*Math.sin(12*t)*Math.exp(-4*after) + (t < riseT ? 0 : 0);
+    return { cx, cy, rot, squash, tassel };
+  }
+
+  // ---- confetti: cannons on both screen edges, fired when the cap hangs in the air ----
+  let pieces = [];
+  function makePieces(seed) {
+    let s = seed >>> 0;
+    const rnd = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s>>>15, 1|s); t = t + Math.imul(t ^ t>>>7, 61|t) ^ t; return ((t ^ t>>>14) >>> 0) / 4294967296; };
+    const r = (a,b) => a + (b-a)*rnd();
+    const pick = a => a[Math.floor(rnd()*a.length)];
+    // grape is the background, so it is left out; white is used as in the grade reveal
+    const pal = [C.lemon, C.mint, C.tangerine, C.white, C.lilac, C.lemon, C.tangerine];
+    const kinds = ['dot','dot','dot','tile','tile','tile','pill','pill','pill','badge','badge'];
+    const letters = ['AA','AA','BA','BB','CB','S'];
+    const out = [];
+    for (let i = 0; i < 110; i++) {
+      const left = i % 2 === 0;
+      const a = r(32, 78);
+      const kind = pick(kinds);
+      out.push({
+        ox: left ? -10 : W + 10, oy: H*.64 + r(-70, 70),
+        angle: (left ? -a : -(180 - a)) * Math.PI/180,
+        speed: r(650, 1300), kind, letter: pick(letters),
+        size: kind === 'badge' ? r(26, 32) : r(9, 15),
+        color: pick(pal), spin: r(-7,7) * (kind === 'badge' ? .5 : 1), flip: r(4,10), phase: r(0,Math.PI*2),
+        delay: r(0,.22), life: r(2.4,3.0)
+      });
+    }
+    return out;
+  }
+
+  function drawPiece(p, t) {
+    if (t <= 0 || t >= p.life) return;
+    const drag = 1.6, g = 620;
+    const k = (1 - Math.exp(-drag*t))/drag;
+    const sway = Math.sin(t*5 + p.phase)*10*Math.min(1,t);
+    const x = p.ox + Math.cos(p.angle)*p.speed*k + sway;
+    const y = p.oy + Math.sin(p.angle)*p.speed*k + (g/drag)*(t-k);
+    const fade = Math.min(1, (p.life - t)/.6), pop = Math.min(1, t/.05);
+    // tiles and pills flip over like paper; dots and badges stay round stickers
+    const turn = (p.kind === 'tile' || p.kind === 'pill') ? Math.max(.35, Math.abs(Math.cos(p.flip*t + p.phase))) : 1;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.translate(x, y); ctx.rotate(p.spin*t + p.phase); ctx.scale(pop, pop*turn);
+    const s = p.size, off = p.kind === 'badge' ? 3 : 2;
+    const shape = () => {
+      ctx.beginPath();
+      if (p.kind === 'dot') ctx.arc(0, 0, s*.42, 0, Math.PI*2);
+      else if (p.kind === 'tile') ctx.roundRect(-s*.4, -s*.4, s*.8, s*.8, s*.2);
+      else if (p.kind === 'pill') ctx.roundRect(-s*.8, -s*.28, s*1.6, s*.56, s*.28);
+      else ctx.arc(0, 0, s*.5, 0, Math.PI*2);
+    };
+    ctx.lineJoin = 'round';
+    ctx.save(); ctx.translate(off, off); shape(); ctx.fillStyle = C.ink; ctx.fill(); ctx.restore();   // hard shadow
+    shape(); ctx.fillStyle = p.color; ctx.fill();
+    ctx.lineWidth = p.kind === 'badge' ? 2.2 : 1.8; ctx.strokeStyle = C.ink; ctx.stroke();
+    if (p.kind === 'badge') {
+      ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '800 ' + (s*.42) + 'px "Bricolage Grotesque", ui-rounded, system-ui, sans-serif';
+      ctx.fillText(p.letter, 0, s*.02);
+    }
+    ctx.restore();
+  }
+
+  const offBox = document.getElementById('off');
+
+  function frame(t) {
+    const off = offBox.checked;
+    ctx.setTransform(K,0,0,K,0,0);
+    ctx.fillStyle = C.grape; ctx.fillRect(0,0,W,H);
+
+    const bt = t - T.burst;
+    if (bt > 0) for (const p of pieces) drawPiece(p, bt - p.delay);
+
+    const ps = pose(t, off);
+    if (!(off && t > offT)) {
+      ctx.save();
+      ctx.translate(ps.cx, ps.cy);
+      ctx.rotate(ps.rot*Math.PI/180);
+      ctx.translate(-capSide/2, -capSide/2);
+      ctx.translate(capSide*.5, capSide*.74); ctx.scale(1 + ps.squash, 1 - ps.squash); ctx.translate(-capSide*.5, -capSide*.74);
+      ctx.scale(capSide/1024, capSide/1024);
+      drawCap(ps.tassel);
+      ctx.restore();
+    }
+
+    const wm = off ? offT - .05 : T.wordmark;
+    const u = t - wm;
+    const pop = u <= 0 ? 0 : 1 - Math.exp(-7*u)*Math.cos(12*u);
+    const tag = Math.max(0, Math.min(1, (u - .2)*5));
+    const FONT = '"Bricolage Grotesque", ui-rounded, system-ui, sans-serif';
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const sc = .55 + .45*pop;
+    ctx.globalAlpha = Math.min(1, Math.max(0, u*8));
+    ctx.translate(W/2, L.wordY - 14); ctx.rotate(-2*Math.PI/180); ctx.scale(sc, sc);
+    ctx.font = '800 62px ' + FONT;
+    ctx.letterSpacing = '-1.9px';
+    ctx.fillStyle = C.ink; ctx.fillText('Tossel', 4, 4);          // hard shadow, no blur
+    ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = C.ink; ctx.strokeText('Tossel', 0, 0);
+    ctx.fillStyle = C.white; ctx.fillText('Tossel', 0, 0);
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = tag; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 13px ' + FONT; ctx.letterSpacing = '1.4px';
+    const label = 'COURSES · GRADES · GPA', tw = ctx.measureText(label).width + 28, ty = L.wordY + 40 + (1 - tag)*8;
+    ctx.fillStyle = 'rgba(255,255,255,.18)';
+    ctx.beginPath(); ctx.roundRect(W/2 - tw/2, ty - 15, tw, 30, 15); ctx.fill();
+    ctx.fillStyle = C.white; ctx.fillText(label, W/2 + .7, ty + 1);
+    ctx.restore();
+  }
+
+  const scrub = document.getElementById('scrub'), tl = document.getElementById('tl');
+  const slow = document.getElementById('slow'), pauseBtn = document.getElementById('pause');
+  let t = 0, last = null, paused = false;
+  function show() { frame(t); scrub.value = Math.min(t, T.total); tl.textContent = Math.min(t, T.total).toFixed(2) + ' s'; }
+  function replay() { pieces = makePieces((Math.random()*1e9)|0); t = 0; last = null; paused = false; pauseBtn.textContent = 'Pause'; }
+  function tick(now) {
+    if (last !== null && !paused && t < T.total) t = Math.min(T.total, t + (now - last)/1000 * (slow.checked ? .3 : 1));
+    last = now; show(); requestAnimationFrame(tick);
+  }
+  document.getElementById('replay').onclick = replay;
+  offBox.onchange = replay;
+  pauseBtn.onclick = () => { paused = !paused; pauseBtn.textContent = paused ? 'Resume' : 'Pause'; };
+  scrub.oninput = () => { paused = true; pauseBtn.textContent = 'Resume'; t = parseFloat(scrub.value); };
+  if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('800 62px "Bricolage Grotesque"'), document.fonts.load('600 15px "Bricolage Grotesque"')]).finally(() => { replay(); requestAnimationFrame(tick); });
+  else { replay(); requestAnimationFrame(tick); }
+})();
+</script>

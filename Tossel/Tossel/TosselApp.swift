@@ -15,6 +15,9 @@ struct TosselApp: App {
     /// because the last onboarding step lets you choose.
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
 
+    /// The cap-toss opening screen, shown on every cold launch.
+    @State private var showingSplash = TosselApp.splashEnabled
+
     init() {
         #if DEBUG
         if DebugDemoStore.isEnabled, let demo = try? DebugDemoStore.makeContainer() {
@@ -34,22 +37,41 @@ struct TosselApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if showsPopGallery {
-                    debugGallery
-                } else if hasCompletedOnboarding {
-                    MainTabView()
-                        .transition(.opacity)
-                } else {
-                    OnboardingView()
-                        .transition(.opacity)
+            ZStack {
+                Group {
+                    if showsPopGallery {
+                        debugGallery
+                    } else if hasCompletedOnboarding {
+                        MainTabView()
+                            .transition(.opacity)
+                    } else {
+                        OnboardingView()
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.easeInOut(duration: 0.3), value: hasCompletedOnboarding)
+
+                if showingSplash {
+                    SplashView {
+                        withAnimation(.easeOut(duration: 0.45)) { showingSplash = false }
+                    }
+                    .transition(.opacity)
+                    .zIndex(1)
                 }
             }
-            .animation(.easeInOut(duration: 0.3), value: hasCompletedOnboarding)
             // Pop is light-only until a dark palette is designed.
             .preferredColorScheme(.light)
         }
         .modelContainer(container)
+    }
+
+    // Launch with `-skipSplash YES` (debug builds only) to skip the opening screen.
+    private static var splashEnabled: Bool {
+        #if DEBUG
+        !UserDefaults.standard.bool(forKey: "skipSplash") && !UserDefaults.standard.bool(forKey: "popGallery")
+        #else
+        true
+        #endif
     }
 
     // Launch with `-popGallery YES` (debug builds only) to check the Pop components.
