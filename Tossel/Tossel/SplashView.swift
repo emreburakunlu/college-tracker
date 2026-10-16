@@ -20,7 +20,7 @@ struct SplashView: View {
     var onFinish: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var start = Date()
+    @State private var start: Date?
     @State private var confetti = ConfettiPiece.burst()
     @State private var finished = false
 
@@ -31,7 +31,7 @@ struct SplashView: View {
         GeometryReader { geo in
             let motion = Motion(size: geo.size)
             TimelineView(.animation(paused: reduceMotion)) { timeline in
-                let t = reduceMotion ? 10 : max(0, timeline.date.timeIntervalSince(start))
+                let t = reduceMotion ? 10 : max(0, start.map { timeline.date.timeIntervalSince($0) } ?? 0)
                 let pose = motion.pose(at: t)
 
                 ZStack {
@@ -65,6 +65,8 @@ struct SplashView: View {
         .onTapGesture { finish() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Tossel")
+        // The clock starts when the first frame is on screen, not when the view is created.
+        .onAppear { start = Date() }
         .task { await run(motion: Motion(size: UIScreen.main.bounds.size)) }
     }
 
