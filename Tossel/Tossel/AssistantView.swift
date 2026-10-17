@@ -383,14 +383,20 @@ struct AssistantView: View {
         }
     }
 
-    /// Reads what was attached; turning it into changes comes next.
+    /// Reads what was attached and proposes the changes it implies.
     private func readAttachments(_ items: [AssistantAttachment], note: String) async {
         var pages: [String] = []
         for item in items { pages += (try? await item.pages()) ?? [] }
-        let count = pages.filter { !$0.isEmpty }.count
-        messages.append(ChatMessage(role: .assistant, text: count == 0
-            ? "I couldn't read any text in that. Try a clearer screenshot."
-            : "I read \(count) page\(count == 1 ? "" : "s") of text from it."))
+        let active = activeSemester
+        let result = await AssistantScreenshotUpdate.outcome(
+            pages: pages, note: note, courses: semesters.flatMap(\.sortedCourses), active: active, context: context)
+        var response = ChatMessage(role: .assistant, text: result.reply, plan: result.plan)
+        if !result.plan.changes.isEmpty { response.state = .pending }
+        if result.plan.newCourse != nil && active == nil {
+            response.plan?.newCourse = nil
+            response.plan?.problems.append("Add a semester first, then I can add the course to it.")
+        }
+        messages.append(response)
         thinking = false
     }
 
@@ -400,6 +406,8 @@ struct AssistantView: View {
         try? context.save()
         message.wrappedValue.state = .applied
         Haptics.success()
+        let summary = plan.changes.map { "• \($0.title) — \($0.detail)" }.joined(separator: "\n")
+        messages.append(ChatMessage(role: .assistant, text: "Changed this:\n\(summary)"))
     }
 
     private func undoChanges(_ message: Binding<ChatMessage>) {

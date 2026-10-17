@@ -93,9 +93,16 @@ struct AttachmentStrip: View {
     var onRemove: ((AssistantAttachment) -> Void)? = nil
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(attachments) { item in
+        if onRemove == nil {
+            row   // inside a sent bubble: a few small thumbnails, right-aligned by the bubble
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) { row }
+        }
+    }
+
+    private var row: some View {
+        HStack(spacing: 8) {
+            ForEach(attachments) { item in
                     ZStack(alignment: .topTrailing) {
                         thumb(item)
                             .padding([.top, .trailing], onRemove == nil ? 0 : 8)
@@ -115,7 +122,6 @@ struct AttachmentStrip: View {
                         }
                     }
                 }
-            }
         }
     }
 
