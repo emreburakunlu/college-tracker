@@ -29,6 +29,14 @@ struct AssistantAttachment: Identifiable {
         }
     }
 
+    /// Text with table rows kept together (for calendar screenshots); same as `pages()` for PDFs.
+    func rowPages() async throws -> [String] {
+        switch kind {
+        case .image: return try await SyllabusReader.rowPages(fromImages: [data])
+        case .pdf:   return try await SyllabusReader.pages(fromPDFData: data)
+        }
+    }
+
     static func image(_ image: UIImage, name: String = "Screenshot") -> AssistantAttachment? {
         guard let data = image.jpegData(compressionQuality: 0.9) else { return nil }
         return AssistantAttachment(kind: .image, data: data, name: name, thumbnail: image.thumbnail(maxSide: 160))

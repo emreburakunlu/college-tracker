@@ -21,11 +21,15 @@ enum AssistantScreenshotUpdate {
         var plan: AssistantPlan
     }
 
-    static func outcome(pages: [String], note: String, courses: [Course], active: Semester?,
+    static func outcome(pages: [String], rowPages: [String], note: String, courses: [Course], active: Semester?,
                         context: ModelContext) async -> Outcome {
         let text = pages.joined(separator: "\n")
         guard text.trimmingCharacters(in: .whitespacesAndNewlines).count >= 10 else {
             return Outcome(reply: "I couldn't read any text in that. Try a clearer screenshot.", plan: AssistantPlan())
+        }
+        let schedule = ScheduleReader.rows(in: rowPages)
+        if schedule.count >= 3, Set(schedule.map(\.date)).count >= 3 {
+            return scheduleOutcome(schedule, text: text, note: note, courses: courses, active: active)
         }
         let result = await SyllabusAI.read(pages: pages)
         var draft = SyllabusImport.draft(from: result.raw, sourceText: result.sourceText,
@@ -57,6 +61,46 @@ enum AssistantScreenshotUpdate {
         let reply = changes.isEmpty
             ? "I read it as \(course.displayCode), and it matches what you already have — nothing to change."
             : "This looks like \(course.displayCode). \(changes.count == 1 ? "Here's the change:" : "Here are the changes:")"
+        return Outcome(reply: reply, plan: plan)
+    }
+
+    // MARK: - Calendar screenshots
+
+    /// A table of dates: fill the dates of entries the course already has.
+    private static func scheduleOutcome(_ rows: [ScheduleReader.Row], text: String, note: String,
+                                        courses: [Course], active: Semester?) -> Outcome {
+        let typed = AssistantQuickReader.courseCode(in: note) ?? AssistantQuickReader.courseCode(in: text)
+        guard let course = typed.flatMap({ AssistantResolver.course($0, in: courses, active: active) }) else {
+            return Outcome(reply: "That looks like a calendar. Which course is it for? Add its code to your message, e.g. “enter these dates in CENG323”.",
+                           plan: AssistantPlan())
+        }
+        let (matches, unmatched) = ScheduleReader.match(rows, to: course)
+        var changes: [PlannedChange] = []
+        for m in matches where !sameDay(m.row.date, m.entry.dueDate) {
+            let target = m.entry, before = target.dueDate, date = m.row.date
+            changes.append(PlannedChange(
+                icon: "calendar", title: "\(course.displayCode) · \(m.element.label(for: target))",
+                detail: "Date \(shown(date))" + (before.map { " (was \(shown($0)))" } ?? ""),
+                apply: { target.dueDate = date; return { target.dueDate = before } }))
+        }
+        var plan = AssistantPlan()
+        plan.changes = changes
+        var reply: String
+        if changes.isEmpty {
+            reply = matches.isEmpty
+                ? "I read \(rows.count) dated rows, but none of them match an entry in \(course.displayCode) by name."
+                : "All \(matches.count) matching entries in \(course.displayCode) already have these dates."
+        } else {
+            reply = "I matched \(matches.count) of the \(rows.count) rows to entries in \(course.displayCode):"
+        }
+        if let fixed = matches.first(where: { $0.row.yearFixed }) {
+            reply += "\nI read “\(fixed.row.milestone.replacingOccurrences(of: #"\s*\(.*\)"#, with: "", options: .regularExpression))” as \(shown(fixed.row.date)) — the table is in order, so its year looked mistyped."
+        }
+        let graded = unmatched.filter { $0.milestone.lowercased().contains("will be graded") }
+        if !graded.isEmpty {
+            let names = graded.prefix(4).map(\.milestone).map { $0.replacingOccurrences(of: #"\s*\(.*\)"#, with: "", options: .regularExpression) }
+            reply += "\nNo entry found for: \(names.joined(separator: ", "))\(graded.count > 4 ? " and \(graded.count - 4) more" : "")."
+        }
         return Outcome(reply: reply, plan: plan)
     }
 

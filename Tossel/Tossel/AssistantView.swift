@@ -349,10 +349,14 @@ struct AssistantView: View {
     /// Reads what was attached and proposes the changes it implies.
     private func readAttachments(_ items: [AssistantAttachment], note: String) async {
         var pages: [String] = []
-        for item in items { pages += (try? await item.pages()) ?? [] }
+        var rowPages: [String] = []
+        for item in items {
+            pages += (try? await item.pages()) ?? []
+            rowPages += (try? await item.rowPages()) ?? []
+        }
         let active = activeSemester
         let result = await AssistantScreenshotUpdate.outcome(
-            pages: pages, note: note, courses: semesters.flatMap(\.sortedCourses), active: active, context: context)
+            pages: pages, rowPages: rowPages, note: note, courses: semesters.flatMap(\.sortedCourses), active: active, context: context)
         var response = ChatMessage(role: .assistant, text: result.reply, plan: result.plan)
         if !result.plan.changes.isEmpty { response.state = .pending }
         if result.plan.newCourse != nil && active == nil {

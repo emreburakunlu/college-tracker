@@ -74,6 +74,21 @@ enum DebugDemoStore {
                             GradeEntry(order: 1, dueDate: day(8))], context)
         add(lab, .final, 45, [GradeEntry(order: 0, dueDate: day(22))], context)
 
+        // A project course whose deliverables exist but have no dates yet (calendar-screenshot test).
+        let spm = Course(code: "CENG323", name: "Software Project Management", credit: 3)
+        spm.semester = semester
+        context.insert(spm)
+        let deliverables = ["Project Charter Submission", "SRS Submission", "SRS Review Report Submission",
+                            "Updated SRS Submission", "SPMP Submission", "SPMP Review Report Submission",
+                            "Updated SPMP Submission"].enumerated().map { index, name -> GradeEntry in
+            let entry = GradeEntry(order: index)
+            entry.customLabel = name
+            return entry
+        }
+        let project = add(spm, .custom, 60, deliverables, context)
+        project.customName = "Project"
+        add(spm, .final, 40, [GradeEntry(order: 0)], context)
+
         addRulesCourse(to: semester, context: context)
     }
 

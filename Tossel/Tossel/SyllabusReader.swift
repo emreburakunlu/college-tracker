@@ -71,6 +71,44 @@ enum SyllabusReader {
         return result
     }
 
+    /// Like `pages(fromImages:)`, but text that sits on the same line across columns (a table
+    /// row: date · room · milestone) is joined with " | " instead of coming out column by column.
+    static func rowPages(fromImages images: [Data]) async throws -> [String] {
+        var result: [String] = []
+        for data in images {
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { continue }
+            result.append(clean(try await recognizeRows(image)))
+        }
+        guard result.contains(where: { !$0.isEmpty }) else { throw ReadError.noText }
+        return result
+    }
+
+    private static func recognizeRows(_ image: CGImage) async throws -> String {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        request.recognitionLanguages = ["en-US", "tr-TR"]
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        let items = (request.results ?? []).compactMap { o -> (text: String, box: CGRect)? in
+            guard let text = o.topCandidates(1).first?.string else { return nil }
+            return (text, o.boundingBox)
+        }
+        // Top to bottom (Vision's origin is bottom-left), then group what shares a line.
+        var rows: [[(text: String, box: CGRect)]] = []
+        for item in items.sorted(by: { $0.box.midY > $1.box.midY }) {
+            if let last = rows.last?.first,
+               abs(last.box.midY - item.box.midY) < 0.6 * min(last.box.height, item.box.height) {
+                rows[rows.count - 1].append(item)
+            } else {
+                rows.append([item])
+            }
+        }
+        return rows
+            .map { $0.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined(separator: " | ") }
+            .joined(separator: "\n")
+    }
+
     // MARK: - Relevant text
 
     private static let gradingWords = [
