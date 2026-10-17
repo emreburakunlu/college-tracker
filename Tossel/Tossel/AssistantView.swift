@@ -12,6 +12,8 @@
 
 import SwiftUI
 import SwiftData
+import PhotosUI
+import UniformTypeIdentifiers
 
 private struct ChatMessage: Identifiable {
     enum Role { case user, assistant }
@@ -20,6 +22,7 @@ private struct ChatMessage: Identifiable {
     let id = UUID()
     var role: Role
     var text: String
+    var attachments: [AssistantAttachment] = []
     var plan: AssistantPlan? = nil
     var state: State = .none
 }
@@ -35,7 +38,13 @@ struct AssistantView: View {
     @State private var undo: [UUID: [() -> Void]] = [:]
     @State private var reviewing: ReviewItem?
     @State private var showingImport = false
+    @State private var attachments: [AssistantAttachment] = []
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var showingPhotos = false
+    @State private var showingFiles = false
+    @State private var clipboardHasContent = false
     @FocusState private var inputFocused: Bool
+    @Environment(\.scenePhase) private var scenePhase
 
     private var activeSemester: Semester? {
         semesters.first(where: { $0.isActive == true }) ?? semesters.last
@@ -90,6 +99,22 @@ struct AssistantView: View {
             .sheet(isPresented: $showingImport) {
                 if let activeSemester { SyllabusImportView(semester: activeSemester) }
             }
+            .photosPicker(isPresented: $showingPhotos, selection: $photoItems, maxSelectionCount: 6, matching: .images)
+            .fileImporter(isPresented: $showingFiles, allowedContentTypes: [.pdf, .image],
+                          allowsMultipleSelection: true) { result in
+                if case .success(let urls) = result {
+                    attachments += urls.compactMap { AssistantAttachment.file(at: $0) }
+                }
+            }
+            .onChange(of: photoItems) { _, items in
+                guard !items.isEmpty else { return }
+                Task {
+                    for item in items { if let a = await AssistantAttachment.photo(item) { attachments.append(a) } }
+                    photoItems = []
+                }
+            }
+            .onAppear(perform: refreshClipboard)
+            .onChange(of: scenePhase) { _, phase in if phase == .active { refreshClipboard() } }
         }
         .tint(Theme.grape)
     }
@@ -137,12 +162,17 @@ struct AssistantView: View {
         case .user:
             HStack {
                 Spacer(minLength: 48)
-                Text(m.text)
-                    .font(PopFont.make(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.ink))
+                VStack(alignment: .trailing, spacing: 8) {
+                    if !m.attachments.isEmpty { AttachmentStrip(attachments: m.attachments) }
+                    if !m.text.isEmpty {
+                        Text(m.text)
+                            .font(PopFont.make(size: 15, weight: .semibold))
+                            .foregroundStyle(Theme.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.ink))
+                    }
+                }
             }
         case .assistant:
             VStack(alignment: .leading, spacing: 10) {
@@ -228,58 +258,93 @@ struct AssistantView: View {
 
     // MARK: - Input
 
+    private var canSend: Bool {
+        !thinking && (!input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
+    }
+
     private var inputBar: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            Button { showingImport = true } label: {
-                Image(systemName: "paperclip")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(Theme.chip))
+        VStack(alignment: .leading, spacing: 8) {
+            if clipboardHasContent {
+                PasteButton(supportedContentTypes: [.image, .pdf]) { providers in
+                    Task { attachments += await AssistantAttachment.fromProviders(providers) }
+                }
+                .labelStyle(.titleAndIcon)
+                .buttonBorderShape(.capsule)
+                .tint(Theme.lemon)
+                .foregroundStyle(Theme.ink)
+                .frame(minHeight: 44)
             }
-            .buttonStyle(.plain)
-            .disabled(activeSemester == nil)
-            .accessibilityLabel("Import a syllabus")
-
-            TextField("Tell me what to enter…", text: $input, axis: .vertical)
-                .lineLimit(1...4)
-                .font(PopFont.make(size: 16, weight: .semibold))
-                .focused($inputFocused)
-                .autocorrectionDisabled()
-                .submitLabel(.send)
-                .onSubmit(send)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.white))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(Theme.ink, lineWidth: Theme.Border.card))
-
-            Button(action: send) {
-                Image(systemName: "arrow.up")
-                    .font(.system(size: 18, weight: .heavy))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(Theme.tangerine))
-                    .overlay(Circle().strokeBorder(Theme.ink, lineWidth: Theme.Border.card))
+            if !attachments.isEmpty {
+                AttachmentStrip(attachments: attachments) { item in attachments.removeAll { $0.id == item.id } }
             }
-            .buttonStyle(.plain)
-            .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || thinking)
-            .opacity(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || thinking ? 0.5 : 1)
-            .accessibilityLabel("Send")
+            HStack(alignment: .bottom, spacing: 10) {
+                Menu {
+                    Button { showingPhotos = true } label: { Label("Photos", systemImage: "photo.on.rectangle") }
+                    Button { showingFiles = true } label: { Label("Files", systemImage: "folder") }
+                    if activeSemester != nil {
+                        Button { showingImport = true } label: { Label("Import a whole syllabus", systemImage: "doc.richtext") }
+                    }
+                } label: {
+                    Image(systemName: "paperclip")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Theme.chip))
+                }
+                .accessibilityLabel("Add a screenshot or file")
+
+                TextField(attachments.isEmpty ? "Tell me what to enter…" : "Add a note (optional)…",
+                          text: $input, axis: .vertical)
+                    .lineLimit(1...4)
+                    .font(PopFont.make(size: 16, weight: .semibold))
+                    .focused($inputFocused)
+                    .autocorrectionDisabled()
+                    .submitLabel(.send)
+                    .onSubmit(send)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.white))
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(Theme.ink, lineWidth: Theme.Border.card))
+
+                Button(action: send) {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 18, weight: .heavy))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Theme.tangerine))
+                        .overlay(Circle().strokeBorder(Theme.ink, lineWidth: Theme.Border.card))
+                }
+                .buttonStyle(.plain)
+                .disabled(!canSend)
+                .opacity(canSend ? 1 : 0.5)
+                .accessibilityLabel("Send")
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(Theme.paper.ignoresSafeArea(edges: .bottom))
     }
 
+    private func refreshClipboard() {
+        let board = UIPasteboard.general
+        clipboardHasContent = board.hasImages || board.hasURLs
+    }
+
     // MARK: - Actions
 
     private func send() {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !thinking else { return }
+        guard canSend else { return }
+        let sent = attachments
         input = ""
-        messages.append(ChatMessage(role: .user, text: text))
+        attachments = []
+        messages.append(ChatMessage(role: .user, text: text, attachments: sent))
         thinking = true
+        if !sent.isEmpty {
+            Task { await readAttachments(sent, note: text) }
+            return
+        }
 
         let courses = semesters.flatMap(\.sortedCourses)
         let active = activeSemester
@@ -316,6 +381,17 @@ struct AssistantView: View {
             messages.append(response)
             thinking = false
         }
+    }
+
+    /// Reads what was attached; turning it into changes comes next.
+    private func readAttachments(_ items: [AssistantAttachment], note: String) async {
+        var pages: [String] = []
+        for item in items { pages += (try? await item.pages()) ?? [] }
+        let count = pages.filter { !$0.isEmpty }.count
+        messages.append(ChatMessage(role: .assistant, text: count == 0
+            ? "I couldn't read any text in that. Try a clearer screenshot."
+            : "I read \(count) page\(count == 1 ? "" : "s") of text from it."))
+        thinking = false
     }
 
     private func apply(_ message: Binding<ChatMessage>) {
