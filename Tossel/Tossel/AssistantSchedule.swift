@@ -20,6 +20,12 @@ enum ScheduleReader {
         var tokens: Set<String>
         /// The year was changed because the table is in date order (e.g. a typo'd "2026" after December 2026).
         var yearFixed = false
+
+        /// "(will be graded)" in the table.
+        var graded: Bool {
+            let m = milestone.lowercased()
+            return m.contains("will be graded") && !m.contains("not be graded")
+        }
     }
 
     private static let months = ["jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
@@ -107,7 +113,10 @@ enum ScheduleReader {
 
     // MARK: - Matching
 
-    private static let noise: Set<String> = ["will", "be", "graded", "not", "the", "of", "and", "a", "to", "for", "in"]
+    /// Filler, plus words every deliverable has ("SRS Review" is both the report and the meeting);
+    /// distinguishing words like "draft" and "updated" are kept.
+    private static let noise: Set<String> = ["will", "be", "graded", "not", "the", "of", "and", "a", "to", "for", "in",
+                                             "submission", "report", "meeting", "discussion"]
 
     static func tokens(_ text: String) -> Set<String> {
         var t = text.replacingOccurrences(of: #"\([^)]*\)"#, with: " ", options: .regularExpression)
@@ -137,7 +146,7 @@ enum ScheduleReader {
                 guard !e.isEmpty else { continue }
                 for (index, row) in rows.enumerated() {
                     let overlap = Double(e.intersection(row.tokens).count)
-                    let score = overlap / Double(e.union(row.tokens).count)
+                    let score = overlap / Double(e.union(row.tokens).count) + (row.graded ? 0.05 : 0)
                     if score >= 0.5 { candidates.append(Candidate(entry: entry, element: element, rowIndex: index, score: score)) }
                 }
             }

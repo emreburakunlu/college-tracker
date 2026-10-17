@@ -78,16 +78,10 @@ enum DebugDemoStore {
         let spm = Course(code: "CENG323", name: "Software Project Management", credit: 3)
         spm.semester = semester
         context.insert(spm)
-        let deliverables = ["Project Charter Submission", "SRS Submission", "SRS Review Report Submission",
-                            "Updated SRS Submission", "SPMP Submission", "SPMP Review Report Submission",
-                            "Updated SPMP Submission"].enumerated().map { index, name -> GradeEntry in
-            let entry = GradeEntry(order: index)
-            entry.customLabel = name
-            return entry
+        for (name, weight) in [("SRS", 15.0), ("SRS Review", 10.0), ("SPMP", 15.0), ("SPMP Review", 10.0)] {
+            add(spm, .custom, weight, [GradeEntry(order: 0)], context).customName = name
         }
-        let project = add(spm, .custom, 60, deliverables, context)
-        project.customName = "Project"
-        add(spm, .final, 40, [GradeEntry(order: 0)], context)
+        add(spm, .final, 50, [GradeEntry(order: 0)], context)
 
         addRulesCourse(to: semester, context: context)
     }
