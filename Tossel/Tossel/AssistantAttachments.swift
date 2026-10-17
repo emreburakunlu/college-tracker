@@ -157,7 +157,7 @@ struct AttachmentStrip: View {
 struct ChatTextView: UIViewRepresentable {
     @Binding var text: String
     var placeholder: String
-    var isFocused: FocusState<Bool>.Binding
+    @Binding var isFocused: Bool
     var onSubmit: () -> Void
     var onPasteAttachments: ([NSItemProvider]) -> Void
 
@@ -195,10 +195,10 @@ struct ChatTextView: UIViewRepresentable {
         if view.text != text { view.text = text }
         context.coordinator.placeholder?.text = placeholder
         context.coordinator.placeholder?.isHidden = !text.isEmpty
-        if isFocused.wrappedValue, !view.isFirstResponder {
+        // Only ever asks for focus; losing it is reported by the delegate, so a stale
+        // binding can never close the keyboard while typing.
+        if isFocused, !view.isFirstResponder {
             DispatchQueue.main.async { view.becomeFirstResponder() }
-        } else if !isFocused.wrappedValue, view.isFirstResponder {
-            DispatchQueue.main.async { view.resignFirstResponder() }
         }
     }
 
@@ -223,8 +223,8 @@ struct ChatTextView: UIViewRepresentable {
             parent.text = textView.text
             placeholder?.isHidden = !textView.text.isEmpty
         }
-        func textViewDidBeginEditing(_ textView: UITextView) { parent.isFocused.wrappedValue = true }
-        func textViewDidEndEditing(_ textView: UITextView) { parent.isFocused.wrappedValue = false }
+        func textViewDidBeginEditing(_ textView: UITextView) { parent.isFocused = true }
+        func textViewDidEndEditing(_ textView: UITextView) { parent.isFocused = false }
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
             if text == "\n" { parent.onSubmit(); return false }
             return true

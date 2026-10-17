@@ -19,6 +19,9 @@ struct SyllabusImportView: View {
     let semester: Semester
     /// Set when updating a specific course.
     var course: Course? = nil
+    /// Set when opened from the assistant chat: the chosen files are handed back
+    /// to the chat as attachments (so a note can be added) instead of being imported here.
+    var onPick: (([AssistantAttachment]) -> Void)? = nil
 
     private enum Phase {
         case choosing
@@ -56,10 +59,27 @@ struct SyllabusImportView: View {
             .fileImporter(isPresented: $showingFileImporter,
                           allowedContentTypes: [.pdf, .image],
                           allowsMultipleSelection: false) { result in
-                if case .success(let urls) = result, let url = urls.first { start(.file(url)) }
+                guard case .success(let urls) = result, let url = urls.first else { return }
+                if let onPick {
+                    if let item = AssistantAttachment.file(at: url) { onPick([item]) }
+                    dismiss()
+                } else {
+                    start(.file(url))
+                }
             }
             .onChange(of: photoItems) { _, items in
-                if !items.isEmpty { start(.photos(items)) }
+                guard !items.isEmpty else { return }
+                if let onPick {
+                    Task {
+                        var picked: [AssistantAttachment] = []
+                        for item in items { if let a = await AssistantAttachment.photo(item) { picked.append(a) } }
+                        photoItems = []
+                        onPick(picked)
+                        dismiss()
+                    }
+                } else {
+                    start(.photos(items))
+                }
             }
             .onDisappear { work?.cancel() }
         }
@@ -113,9 +133,10 @@ struct SyllabusImportView: View {
     private var choosing: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(course == nil ? "Import a syllabus" : "Update from syllabus")
+                Text(onPick != nil ? "Add a screenshot or file" : course == nil ? "Import a syllabus" : "Update from syllabus")
                     .popText(.screenTitle)
-                Text(course.map { "The grading and dates from the syllabus are merged into \($0.displayCode). You check everything before it's saved." }
+                Text(onPick != nil ? "It waits in the chat so you can add a note — like which course it's from — before sending."
+                     : course.map { "The grading and dates from the syllabus are merged into \($0.displayCode). You check everything before it's saved." }
                      ?? "Pick the syllabus PDF or screenshots of it. The course, its grade weights and any exam dates are filled in for you to check before saving.")
                     .font(PopTextStyle.body.font)
                     .foregroundStyle(Theme.muted)

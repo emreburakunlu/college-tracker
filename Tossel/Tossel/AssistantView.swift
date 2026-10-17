@@ -38,7 +38,7 @@ struct AssistantView: View {
     @State private var reviewing: ReviewItem?
     @State private var showingImport = false
     @State private var attachments: [AssistantAttachment] = []
-    @FocusState private var inputFocused: Bool
+    @State private var inputFocused = false
 
     private var activeSemester: Semester? {
         semesters.first(where: { $0.isActive == true }) ?? semesters.last
@@ -91,7 +91,12 @@ struct AssistantView: View {
                 CourseFormView(semester: activeSemester, importDraft: item.draft)
             }
             .sheet(isPresented: $showingImport) {
-                if let activeSemester { SyllabusImportView(semester: activeSemester) }
+                if let activeSemester {
+                    SyllabusImportView(semester: activeSemester) { picked in
+                        attachments += picked
+                        inputFocused = true
+                    }
+                }
             }
         }
         .tint(Theme.grape)
