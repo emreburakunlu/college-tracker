@@ -12,7 +12,6 @@
 
 import SwiftUI
 import SwiftData
-import PhotosUI
 import UniformTypeIdentifiers
 
 private struct ChatMessage: Identifiable {
@@ -39,12 +38,7 @@ struct AssistantView: View {
     @State private var reviewing: ReviewItem?
     @State private var showingImport = false
     @State private var attachments: [AssistantAttachment] = []
-    @State private var photoItems: [PhotosPickerItem] = []
-    @State private var showingPhotos = false
-    @State private var showingFiles = false
-    @State private var clipboardHasContent = false
     @FocusState private var inputFocused: Bool
-    @Environment(\.scenePhase) private var scenePhase
 
     private var activeSemester: Semester? {
         semesters.first(where: { $0.isActive == true }) ?? semesters.last
@@ -99,22 +93,6 @@ struct AssistantView: View {
             .sheet(isPresented: $showingImport) {
                 if let activeSemester { SyllabusImportView(semester: activeSemester) }
             }
-            .photosPicker(isPresented: $showingPhotos, selection: $photoItems, maxSelectionCount: 6, matching: .images)
-            .fileImporter(isPresented: $showingFiles, allowedContentTypes: [.pdf, .image],
-                          allowsMultipleSelection: true) { result in
-                if case .success(let urls) = result {
-                    attachments += urls.compactMap { AssistantAttachment.file(at: $0) }
-                }
-            }
-            .onChange(of: photoItems) { _, items in
-                guard !items.isEmpty else { return }
-                Task {
-                    for item in items { if let a = await AssistantAttachment.photo(item) { attachments.append(a) } }
-                    photoItems = []
-                }
-            }
-            .onAppear(perform: refreshClipboard)
-            .onChange(of: scenePhase) { _, phase in if phase == .active { refreshClipboard() } }
         }
         .tint(Theme.grape)
     }
@@ -264,43 +242,28 @@ struct AssistantView: View {
 
     private var inputBar: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if clipboardHasContent {
-                PasteButton(supportedContentTypes: [.image, .pdf]) { providers in
-                    Task { attachments += await AssistantAttachment.fromProviders(providers) }
-                }
-                .labelStyle(.titleAndIcon)
-                .buttonBorderShape(.capsule)
-                .tint(Theme.lemon)
-                .foregroundStyle(Theme.ink)
-                .frame(minHeight: 44)
-            }
             if !attachments.isEmpty {
                 AttachmentStrip(attachments: attachments) { item in attachments.removeAll { $0.id == item.id } }
             }
             HStack(alignment: .bottom, spacing: 10) {
-                Menu {
-                    Button { showingPhotos = true } label: { Label("Photos", systemImage: "photo.on.rectangle") }
-                    Button { showingFiles = true } label: { Label("Files", systemImage: "folder") }
-                    if activeSemester != nil {
-                        Button { showingImport = true } label: { Label("Import a whole syllabus", systemImage: "doc.richtext") }
-                    }
-                } label: {
+                Button { showingImport = true } label: {
                     Image(systemName: "paperclip")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Theme.ink)
                         .frame(width: 44, height: 44)
                         .background(Circle().fill(Theme.chip))
                 }
-                .accessibilityLabel("Add a screenshot or file")
+                .buttonStyle(.plain)
+                .disabled(activeSemester == nil)
+                .accessibilityLabel("Import a syllabus")
 
-                TextField(attachments.isEmpty ? "Tell me what to enter…" : "Add a note (optional)…",
-                          text: $input, axis: .vertical)
-                    .lineLimit(1...4)
-                    .font(PopFont.make(size: 16, weight: .semibold))
-                    .focused($inputFocused)
-                    .autocorrectionDisabled()
-                    .submitLabel(.send)
-                    .onSubmit(send)
+                ChatTextView(text: $input,
+                             placeholder: attachments.isEmpty ? "Tell me what to enter…" : "Add a note (optional)…",
+                             isFocused: $inputFocused,
+                             onSubmit: send,
+                             onPasteAttachments: { providers in
+                                 Task { attachments += await AssistantAttachment.fromProviders(providers) }
+                             })
                     .padding(.horizontal, 14)
                     .padding(.vertical, 11)
                     .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.white))
@@ -324,11 +287,6 @@ struct AssistantView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(Theme.paper.ignoresSafeArea(edges: .bottom))
-    }
-
-    private func refreshClipboard() {
-        let board = UIPasteboard.general
-        clipboardHasContent = board.hasImages || board.hasURLs
     }
 
     // MARK: - Actions
