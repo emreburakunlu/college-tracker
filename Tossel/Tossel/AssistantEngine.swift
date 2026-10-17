@@ -541,7 +541,7 @@ enum AssistantQuickReader {
         }
 
         // Score: a number that isn't the course number, the entry number or a percentage.
-        let numbers = text.matches(of: #/(\d{1,3}(?:[.,]\d{1,2})?)(\s*%)?/#).compactMap { m -> Double? in
+        let numbers = text.matches(of: #/(\d{1,3}(?:[.,]\d{1,2})?)(\s*%|(?:st|nd|rd|th)\b)?/#).compactMap { m -> Double? in
             guard m.2 == nil, let v = Double(m.1.replacingOccurrences(of: ",", with: ".")) else { return nil }
             return v
         }
@@ -571,11 +571,22 @@ enum AssistantQuickReader {
     }
 
     static func courseCode(in text: String) -> String? {
-        guard let m = text.firstMatch(of: #/(?i)\b([a-z]{2,5})\s?(\d{3}[a-z]?)\b/#) else { return nil }
-        let letters = String(m.1).uppercased()
-        // "got 85 in quiz 3" shouldn't read "quiz 3" as a code — codes need 3 digits, which this requires.
-        return letters + String(m.2).uppercased()
+        // The first "letters + 3 digits" that isn't ordinary English: "I got 100 on lab 1 of ceng311"
+        // must not read "got 100" as a course.
+        for m in text.matches(of: #/(?i)\b([a-z]{2,5})\s?(\d{3}[a-z]?)\b/#) {
+            let letters = String(m.1).lowercased()
+            if notCourseLetters.contains(letters) { continue }
+            return letters.uppercased() + String(m.2).uppercased()
+        }
+        return nil
     }
+
+    private static let notCourseLetters: Set<String> = [
+        "got", "get", "gets", "had", "has", "was", "were", "for", "from", "with", "scored", "score", "points", "pts",
+        "out", "over", "took", "take", "mark", "marks", "grade", "grades", "exam", "quiz", "lab", "labs", "hw",
+        "mt", "final", "midterm", "homework", "worth", "is", "on", "in", "of", "at", "the", "and", "add", "set",
+        "make", "made", "been", "have", "just", "only", "about", "around", "between", "into", "than", "that",
+    ]
 
     /// "midterm 2" → ("midterm", 2); "final" → ("final", 0)
     static func elementMention(in folded: String) -> (String, Int)? {
@@ -589,9 +600,21 @@ enum AssistantQuickReader {
             let n = Int(match.filter(\.isNumber)) ?? 0
             best = (w, n, range.lowerBound)
         }
-        if let best { return (best.0, best.1) }
+        if var best {
+            // "first lab", "the 2nd midterm"
+            if best.1 == 0 {
+                let before = folded[..<best.2].trimmingCharacters(in: .whitespaces).split(separator: " ").last.map(String.init) ?? ""
+                if let n = ordinals[before.trimmingCharacters(in: .punctuationCharacters)] { best.1 = n }
+            }
+            return (best.0, best.1)
+        }
         return nil
     }
+
+    private static let ordinals: [String: Int] = [
+        "first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3, "fourth": 4, "4th": 4,
+        "fifth": 5, "5th": 5, "sixth": 6, "6th": 6,
+    ]
 }
 
 private extension String {
