@@ -155,7 +155,7 @@ struct MonthCalendarView: View {
 
     private func chip(_ item: AssessmentItem) -> some View {
         let index = Theme.accentIndex(of: item.course)
-        return Text(item.course.displayCode)
+        return Text(item.element.label(for: item.entry))
             .font(PopFont.make(size: 10, weight: .heavy))
             .foregroundStyle(Theme.onAccent(index))
             .lineLimit(1)
