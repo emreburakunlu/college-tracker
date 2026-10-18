@@ -15,6 +15,7 @@ struct EntryFormView: View {
     @State private var nameText: String
     @State private var scoreText: String
     @State private var hasDate: Bool
+    @State private var justAddedDate = false
     @State private var date: Date
     @State private var status: StudyStatus
 
@@ -62,7 +63,7 @@ struct EntryFormView: View {
                 PopFormRow(title: "Date") {
                     if hasDate {
                         HStack(spacing: 4) {
-                            PopDateChip(date: $date)
+                            PopDateChip(date: $date, openOnAppear: justAddedDate)
                             Button { hasDate = false } label: {
                                 Image(systemName: "xmark.circle.fill")
                                     .foregroundStyle(Theme.muted)
@@ -72,7 +73,7 @@ struct EntryFormView: View {
                             .accessibilityLabel("Remove date")
                         }
                     } else {
-                        Button { hasDate = true } label: {
+                        Button { hasDate = true; justAddedDate = true } label: {
                             PopOutlinePill(title: "Add date", systemImage: "calendar.badge.plus")
                         }
                         .buttonStyle(.plain)

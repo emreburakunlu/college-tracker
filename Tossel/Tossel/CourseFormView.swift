@@ -92,6 +92,8 @@ struct CourseFormView: View {
     @State private var loaded = false
     /// Notes about the import shown at the top of the form.
     @State private var importNotes: [String] = []
+    /// The entry whose date was just added: its calendar opens right away.
+    @State private var justAddedDate: UUID?
 
     private var isEditing: Bool { course != nil }
     private var usesDirectSum: Bool { scoringMode == .directSum }
@@ -411,7 +413,7 @@ struct CourseFormView: View {
                         PopDateChip(date: Binding(
                             get: { entries.wrappedValue[index].date ?? .now },
                             set: { entries.wrappedValue[index].date = $0 }
-                        ), small: true)
+                        ), small: true, openOnAppear: justAddedDate == entries.wrappedValue[index].id)
                         Button {
                             entries.wrappedValue[index].date = nil
                         } label: {
@@ -425,6 +427,7 @@ struct CourseFormView: View {
                 } else {
                     Button {
                         entries.wrappedValue[index].date = Calendar.current.startOfDay(for: .now)
+                        justAddedDate = entries.wrappedValue[index].id
                     } label: {
                         Label("Add date", systemImage: "calendar.badge.plus")
                             .font(PopFont.make(size: 13, weight: .heavy))

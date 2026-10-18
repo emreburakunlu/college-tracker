@@ -273,38 +273,45 @@ struct PopSheetBar: View {
 
 // MARK: - Date chip
 
-/// Date shown as a chip with one fixed format ("22 Oct 2026"); tapping it
-/// opens the system date picker. The compact `DatePicker` alone changes
-/// width and format with the date, which left rows misaligned.
+/// Date shown as a chip with one fixed format ("22 Oct 2026"); tapping it opens a calendar
+/// popup. `openOnAppear` shows the calendar as soon as the chip appears (right after "Add date").
 struct PopDateChip: View {
     @Binding var date: Date
     var small = false
+    var openOnAppear = false
+    @State private var showingPicker = false
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "calendar")
-                .font(.system(size: small ? 11 : 13, weight: .heavy))
-            Text(date.formatted(.dateTime.day().month(.abbreviated).year()))
-                .font(PopFont.make(size: small ? 13 : 15, weight: .heavy))
-                .monospacedDigit()
+        Button { showingPicker = true } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "calendar")
+                    .font(.system(size: small ? 11 : 13, weight: .heavy))
+                Text(date.formatted(.dateTime.day().month(.abbreviated).year()))
+                    .font(PopFont.make(size: small ? 13 : 15, weight: .heavy))
+                    .monospacedDigit()
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 10)
+            .frame(height: small ? 30 : 36)
+            .background(Capsule().fill(Theme.chip))
+            .contentShape(Capsule())
         }
-        .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 10)
-        .frame(height: small ? 30 : 36)
-        .background(Capsule().fill(Theme.chip))
-        .overlay {
-            // Invisible picker on top: it still receives the tap.
+        .buttonStyle(.plain)
+        .popover(isPresented: $showingPicker) {
             DatePicker("", selection: $date, displayedComponents: .date)
+                .datePickerStyle(.graphical)
                 .labelsHidden()
-                .fixedSize()
-                .scaleEffect(x: 2, y: 1.4)
-                .colorMultiply(.clear)
-                .clipped()
+                .tint(Theme.grape)
+                .padding(12)
+                .frame(width: 330)
+                .presentationCompactAdaptation(.popover)
         }
-        .clipShape(Capsule())
-        .accessibilityElement(children: .ignore)
+        .onAppear {
+            guard openOnAppear else { return }
+            // Let the row finish laying out first, or the popup anchors to nothing.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { showingPicker = true }
+        }
         .accessibilityLabel("Date, \(date.formatted(date: .long, time: .omitted))")
-        .accessibilityAddTraits(.isButton)
     }
 }
 
