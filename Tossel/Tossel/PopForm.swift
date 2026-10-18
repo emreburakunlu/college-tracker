@@ -334,3 +334,26 @@ extension View {
         }
     }
 }
+
+
+// MARK: - Caret at the end
+
+/// When a text field gets focus, the caret goes to the end of its text, wherever it was tapped
+/// (tapping the left of "84" shouldn't put it before the 8). Once editing, taps move the caret
+/// as usual — this only runs when focus begins.
+enum CaretAtEnd {
+    private static var installed = false
+
+    static func install() {
+        guard !installed else { return }
+        installed = true
+        NotificationCenter.default.addObserver(forName: UITextField.textDidBeginEditingNotification,
+                                               object: nil, queue: .main) { note in
+            guard let field = note.object as? UITextField else { return }
+            // After the tap that started editing has placed its own caret.
+            DispatchQueue.main.async {
+                field.selectedTextRange = field.textRange(from: field.endOfDocument, to: field.endOfDocument)
+            }
+        }
+    }
+}

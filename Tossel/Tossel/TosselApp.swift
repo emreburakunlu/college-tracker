@@ -19,6 +19,7 @@ struct TosselApp: App {
     @State private var showingSplash = TosselApp.splashEnabled
 
     init() {
+        CaretAtEnd.install()
         #if DEBUG
         if DebugDemoStore.isEnabled, let demo = try? DebugDemoStore.makeContainer() {
             container = demo
