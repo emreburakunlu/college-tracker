@@ -101,7 +101,7 @@ struct PopChip: View {
             if let systemImage {
                 Image(systemName: systemImage).font(PopFont.make(size: 13, weight: .bold))
             }
-            Text(title).font(PopFont.make(size: 14, weight: .heavy))
+            Text(title).font(PopFont.make(size: 14, weight: .heavy)).lineLimit(1).fixedSize()
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, 14)
@@ -120,6 +120,7 @@ struct PopStatusPill: View {
         switch status {
         case .notStarted: return "circle"
         case .studying:   return "clock"
+        case .submitted:  return "paperplane.fill"
         case .done:       return "checkmark"
         }
     }

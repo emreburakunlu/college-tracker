@@ -626,7 +626,7 @@ struct EntryRow: View {
 
     /// Pop-style status picker, shown under the row from the check button.
     private var statusChoices: some View {
-        HStack(spacing: 8) {
+        WrapLayout(spacing: 8) {
             ForEach(StudyStatus.allCases) { status in
                 Button {
                     entry.status = status

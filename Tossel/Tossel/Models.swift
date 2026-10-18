@@ -81,6 +81,8 @@ enum GradeCategory: String, Codable, CaseIterable, Identifiable {
 enum StudyStatus: String, Codable, CaseIterable, Identifiable {
     case notStarted = "Not Started"
     case studying   = "Studying"
+    /// Handed in / sent; still waiting for the result.
+    case submitted  = "Submitted"
     case done       = "Done"
 
     var id: String { rawValue }
@@ -89,6 +91,7 @@ enum StudyStatus: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .notStarted: return "circle"
         case .studying:   return "clock"
+        case .submitted:  return "paperplane.fill"
         case .done:       return "checkmark.circle.fill"
         }
     }

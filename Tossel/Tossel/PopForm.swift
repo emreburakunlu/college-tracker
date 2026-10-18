@@ -184,14 +184,11 @@ struct PopChipPicker<Value: Hashable>: View {
     var systemImage: ((Value) -> String)? = nil
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row
-            ScrollView(.horizontal, showsIndicators: false) { row }
-        }
+        row
     }
 
     private var row: some View {
-        HStack(spacing: 8) {
+        WrapLayout(spacing: 8) {
             ForEach(options, id: \.self) { option in
                 Button { selection = option } label: {
                     PopChip(title: title(option),
@@ -355,5 +352,42 @@ enum CaretAtEnd {
                 field.selectedTextRange = field.textRange(from: field.endOfDocument, to: field.endOfDocument)
             }
         }
+    }
+}
+
+
+// MARK: - Wrapping layout
+
+/// Lays children out left to right and starts a new line when one doesn't fit.
+struct WrapLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width ?? .infinity, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = arrange(width: bounds.width, subviews: subviews)
+        for (index, origin) in result.origins.enumerated() {
+            subviews[index].place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), proposal: .unspecified)
+        }
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> (origins: [CGPoint], size: CGSize) {
+        var origins: [CGPoint] = []
+        var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0, maxX: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += lineHeight + spacing
+                lineHeight = 0
+            }
+            origins.append(CGPoint(x: x, y: y))
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+            maxX = max(maxX, x - spacing)
+        }
+        return (origins, CGSize(width: maxX, height: y + lineHeight))
     }
 }

@@ -270,7 +270,8 @@ enum AssistantResolver {
 
     private static func statusChange(_ c: AssistantCommand, _ course: Course) throws -> [PlannedChange] {
         let s = SyllabusImport.fold(c.status)
-        let status: StudyStatus = s.contains("done") || s.contains("finish") ? .done
+        let status: StudyStatus = s.contains("submit") || s.contains("turned in") || s.contains("handed in") ? .submitted
+            : s.contains("done") || s.contains("finish") ? .done
             : s.contains("stud") ? .studying : .notStarted
         let el = try requireElement(c, course)
         guard let target = try entry(c, in: el, forScore: true) else {
@@ -515,6 +516,9 @@ enum AssistantQuickReader {
         if let mention = elementMention(in: folded) {
             if folded.contains("studying") || folded.contains("calisiyorum") {
                 return [AssistantCommand(kind: .setStatus, courseCode: code, element: mention.0, number: mention.1, status: "studying")]
+            }
+            if folded.contains("submitted") || folded.contains("turned in") || folded.contains("handed in") {
+                return [AssistantCommand(kind: .setStatus, courseCode: code, element: mention.0, number: mention.1, status: "submitted")]
             }
             if folded.contains("finished") || folded.contains("done with") || folded.contains("took the") || folded.contains("i'm done") {
                 return [AssistantCommand(kind: .setStatus, courseCode: code, element: mention.0, number: mention.1, status: "done")]

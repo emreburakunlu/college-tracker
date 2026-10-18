@@ -95,7 +95,7 @@ private enum ModelAssistant {
 
     @Generable
     struct Action {
-        @Guide(description: "logScore: a score was received. setLetterGrade: a final letter grade. setDate: when something takes place or is due. setStatus: studying / done. addElement: a new graded part of a course. setWeight: a percentage. setRule: best N of M, a minimum to pass, or bonus. createCourse: a course that isn't in the list yet.")
+        @Guide(description: "logScore: a score was received. setLetterGrade: a final letter grade. setDate: when something takes place or is due. setStatus: studying / submitted / done. addElement: a new graded part of a course. setWeight: a percentage. setRule: best N of M, a minimum to pass, or bonus. createCourse: a course that isn't in the list yet.")
         var kind: Kind
         @Guide(description: "Course code from the list, e.g. CENG213")
         var courseCode: String
@@ -111,7 +111,7 @@ private enum ModelAssistant {
         var date: String
         @Guide(description: "Letter grade such as AA, BA, BB, CB, CC, DC, DD, FD, FF, NA or S. Empty if none.")
         var letter: String
-        @Guide(description: "studying, done or notStarted. Empty if none.")
+        @Guide(description: "studying, submitted, done or notStarted. Empty if none.")
         var status: String
         @Guide(description: "How many of the lowest scores are dropped, e.g. 1 for best 3 of 4. -1 if not said.")
         var dropLowest: Int

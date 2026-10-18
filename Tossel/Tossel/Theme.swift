@@ -241,6 +241,7 @@ enum Theme {
         switch status {
         case .notStarted: return muted
         case .studying:   return tangerine
+        case .submitted:  return grape
         case .done:       return mint
         }
     }
