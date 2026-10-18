@@ -407,7 +407,16 @@ struct CourseFormView: View {
         let label = d.entries[index].label ?? auto
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text(label).font(PopFont.make(size: 16, weight: .heavy)).foregroundStyle(Theme.ink)
+                // Rename this one entry ("Step 1" next to "Project 3"); empty goes back to the automatic name.
+                TextField(auto, text: Binding(
+                    get: { entries.wrappedValue[index].label ?? "" },
+                    set: { entries.wrappedValue[index].label = $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+                ))
+                .font(PopFont.make(size: 16, weight: .heavy))
+                .foregroundStyle(Theme.ink)
+                .tint(Theme.grape)
+                .submitLabel(.done)
+                .accessibilityLabel("Name of \(auto)")
                 if d.entries[index].date != nil {
                     HStack(spacing: 4) {
                         PopDateChip(date: Binding(
