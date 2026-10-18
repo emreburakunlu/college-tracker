@@ -28,26 +28,32 @@ enum AssistantScreenshotUpdate {
             return Outcome(reply: "I couldn't read any text in that. Try a clearer screenshot.", plan: AssistantPlan())
         }
         let schedule = ScheduleReader.rows(in: rowPages)
-        if schedule.count >= 3, Set(schedule.map(\.date)).count >= 3 {
+        let hasCalendar = schedule.count >= 3 && Set(schedule.map(\.date)).count >= 3
+        let typed = AssistantQuickReader.courseCode(in: note) ?? AssistantQuickReader.courseCode(in: text)
+        // A calendar for a course that's already here: just fill in its dates.
+        if hasCalendar, let typed, AssistantResolver.course(typed, in: courses, active: active) != nil {
             return scheduleOutcome(schedule, text: text, note: note, courses: courses, active: active)
         }
+
         let result = await SyllabusAI.read(pages: pages)
         var draft = SyllabusImport.draft(from: result.raw, sourceText: result.sourceText,
                                          sourceDescription: pages.count == 1 ? "1 screenshot" : "\(pages.count) screenshots",
                                          readByModel: result.readByModel)
 
-        // The course: the code in the picture, else one typed in the note.
-        var course = draft.code.isEmpty ? nil : AssistantResolver.course(draft.code, in: courses, active: active)
-        if course == nil, let typed = AssistantQuickReader.courseCode(in: note) {
-            course = AssistantResolver.course(typed, in: courses, active: active)
-            if draft.code.isEmpty { draft.code = SyllabusImport.normalizedCode(typed) }
-        }
+        // The course: a code typed in the note beats whatever the reader found in the picture.
+        var course = typed.flatMap { AssistantResolver.course($0, in: courses, active: active) }
+            ?? (draft.code.isEmpty ? nil : AssistantResolver.course(draft.code, in: courses, active: active))
+        if let typed { draft.code = SyllabusImport.normalizedCode(typed) }
+
+        // Dates the text reader couldn't pair up (tables) come from the calendar rows.
+        var calendarNote = ""
+        if hasCalendar, let note = ScheduleReader.improve(&draft, rows: schedule) { calendarNote = " " + note }
 
         guard let course else {
             if !draft.code.isEmpty && !draft.elements.isEmpty {
                 var plan = AssistantPlan()
                 plan.newCourse = draft
-                return Outcome(reply: "\(draft.code) isn't in your courses yet. Here's what I read — check it and save.", plan: plan)
+                return Outcome(reply: "\(draft.code) isn't in your courses yet. Here's what I read — check it and save.\(calendarNote)", plan: plan)
             }
             let reply = draft.code.isEmpty
                 ? "I couldn't tell which course that is. Add its code to your message, e.g. “this is for CENG463”, and send it again."

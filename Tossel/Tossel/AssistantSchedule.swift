@@ -178,4 +178,94 @@ enum ScheduleReader {
         let unmatched = rows.enumerated().filter { !usedRows.contains($0.offset) }.map(\.element)
         return (matches, unmatched)
     }
+
+    // MARK: - Filling a draft
+
+    /// Gives undated entries of a course draft the date of the calendar row with the same name.
+    /// Returns how many dates were filled.
+    @discardableResult
+    static func fillDates(_ draft: inout SyllabusImport.CourseDraft, rows: [Row]) -> Int {
+        guard !rows.isEmpty else { return 0 }
+        struct Slot { var element: Int; var entry: Int; var tokens: Set<String> }
+        var slots: [Slot] = []
+        var names: [Set<String>] = []
+        for (e, element) in draft.elements.enumerated() {
+            let name = tokens(element.customName ?? element.category.rawValue).union(tokens(element.sourceName))
+            names.append(name)
+            for (i, entry) in element.entries.enumerated() where entry.date == nil {
+                slots.append(Slot(element: e, entry: i, tokens: name.union(tokens(entry.label ?? ""))))
+            }
+        }
+        var usedSlots = Set<Int>(), usedRows = Set<Int>()
+        var filled = 0
+        func assign(_ slot: Int, _ row: Int) {
+            usedSlots.insert(slot)
+            usedRows.insert(row)
+            draft.elements[slots[slot].element].entries[slots[slot].entry].date = rows[row].date
+            filled += 1
+        }
+
+        var candidates: [(slot: Int, row: Int, score: Double)] = []
+        for (si, slot) in slots.enumerated() where !slot.tokens.isEmpty {
+            for (ri, row) in rows.enumerated() {
+                let score = Double(slot.tokens.intersection(row.tokens).count) / Double(slot.tokens.union(row.tokens).count)
+                    + (row.graded ? 0.05 : 0)
+                if score >= 0.5 { candidates.append((si, ri, score)) }
+            }
+        }
+        for c in candidates.sorted(by: { $0.score > $1.score }) where !usedSlots.contains(c.slot) && !usedRows.contains(c.row) {
+            assign(c.slot, c.row)
+        }
+        // "Quiz", "Quiz", "Quiz": the rows that mention the element fill its entries in date order.
+        for (e, name) in names.enumerated() where !name.isEmpty {
+            let open = slots.indices.filter { slots[$0].element == e && !usedSlots.contains($0) }
+            let free = rows.indices.filter { !usedRows.contains($0) && name.isSubset(of: rows[$0].tokens) }
+                .sorted { rows[$0].date < rows[$1].date }
+            for (slot, row) in zip(open, free) { assign(slot, row) }
+        }
+        return filled
+    }
+
+    /// A course with no grading breakdown in the picture: the graded milestones of the calendar
+    /// as elements with their dates (weights are not in a calendar).
+    static func calendarDraft(code: String, rows: [Row]) -> SyllabusImport.CourseDraft? {
+        let graded = rows.filter(\.graded)
+        guard !graded.isEmpty else { return nil }
+        var elements: [SyllabusImport.ElementDraft] = []
+        for row in graded {
+            let name = row.milestone.replacingOccurrences(of: #"\s*\(.*\)"#, with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespaces)
+            let isFinal = row.tokens == ["final"]
+            elements.append(SyllabusImport.ElementDraft(
+                category: isFinal ? .final : .custom, customName: isFinal ? nil : name, weight: 0,
+                entries: [SyllabusImport.EntryDraft(label: nil, date: row.date)], sourceName: name))
+        }
+        return SyllabusImport.CourseDraft(
+            code: code, name: "", instructor: "", credits: nil, term: "", elements: elements,
+            notes: ["Built from the calendar: its graded items and their dates. A calendar has no percentages — add the weights."],
+            sourceDescription: "the calendar", readByModel: false)
+    }
+
+    /// Calendar rows next to a grading draft. When the draft's weights make sense, its undated items
+    /// get dates from the calendar; when they don't (every milestone read as a graded item), the draft is
+    /// rebuilt from the calendar's graded rows. Returns a sentence for the reply, or nil if nothing changed.
+    @discardableResult
+    static func improve(_ draft: inout SyllabusImport.CourseDraft, rows: [Row]) -> String? {
+        guard rows.count >= 3, Set(rows.map(\.date)).count >= 3 else { return nil }
+        let total = draft.elements.reduce(0) { $0 + $1.weight }
+        let staleNotes = ["No exact date", "Weights add up", "Skipped"]
+        if (draft.elements.isEmpty || total < 95 || total > 105), let built = calendarDraft(code: draft.code, rows: rows) {
+            draft.elements = built.elements
+            draft.notes = draft.notes.filter { note in !staleNotes.contains { note.hasPrefix($0) } } + built.notes
+            return "I built it from the calendar: \(built.elements.count) graded item\(built.elements.count == 1 ? "" : "s") with their dates."
+        }
+        let filled = fillDates(&draft, rows: rows)
+        guard filled > 0 else { return nil }
+        draft.notes.removeAll { $0.hasPrefix("No exact date") }
+        let undated = draft.elements.filter { $0.entries.allSatisfy { $0.date == nil } }.map(\.sourceName)
+        if !undated.isEmpty {
+            draft.notes.append("No exact date in the calendar for \(undated.joined(separator: ", ")) — add dates when you know them.")
+        }
+        return "I filled in \(filled) date\(filled == 1 ? "" : "s") from the calendar."
+    }
 }

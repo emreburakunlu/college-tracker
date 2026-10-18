@@ -202,24 +202,36 @@ struct SyllabusImportView: View {
             do {
                 let description: String
                 let pages: [String]
+                let rowPages: [String]
                 switch source {
                 case .file(let url):
                     description = url.lastPathComponent
                     let isPDF = (try? url.resourceValues(forKeys: [.contentTypeKey]).contentType)?
                         .conforms(to: .pdf) ?? (url.pathExtension.lowercased() == "pdf")
-                    pages = try await Task.detached {
-                        if isPDF { return try await SyllabusReader.pages(fromPDF: url) }
+                    let read: (pages: [String], rows: [String]) = try await Task.detached {
+                        if isPDF {
+                            let pages = try await SyllabusReader.pages(fromPDF: url)
+                            return (pages, pages)
+                        }
                         let accessing = url.startAccessingSecurityScopedResource()
                         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-                        return try await SyllabusReader.pages(fromImages: [try Data(contentsOf: url)])
+                        let data = try Data(contentsOf: url)
+                        return (try await SyllabusReader.pages(fromImages: [data]),
+                                try await SyllabusReader.rowPages(fromImages: [data]))
                     }.value
+                    pages = read.pages
+                    rowPages = read.rows
                 case .photos(let items):
                     description = items.count == 1 ? "1 screenshot" : "\(items.count) screenshots"
                     var images: [Data] = []
                     for item in items {
                         if let data = try? await item.loadTransferable(type: Data.self) { images.append(data) }
                     }
-                    pages = try await Task.detached { try await SyllabusReader.pages(fromImages: images) }.value
+                    let read: (pages: [String], rows: [String]) = try await Task.detached {
+                        (try await SyllabusReader.pages(fromImages: images), try await SyllabusReader.rowPages(fromImages: images))
+                    }.value
+                    pages = read.pages
+                    rowPages = read.rows
                 }
                 try Task.checkCancellation()
 
@@ -230,6 +242,10 @@ struct SyllabusImportView: View {
                                                      sourceDescription: description, readByModel: result.readByModel)
                     if result.modelFailure != nil {
                         draft.notes.insert("Apple Intelligence couldn't read this file, so the simple reader filled in what it could.", at: 0)
+                    }
+                    // A calendar table: dates for the grading items, or the items themselves.
+                    if let note = ScheduleReader.improve(&draft, rows: ScheduleReader.rows(in: rowPages)) {
+                        draft.notes.append(note + " Check them.")
                     }
                     return draft
                 }.value
