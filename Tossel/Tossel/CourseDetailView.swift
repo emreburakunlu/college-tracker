@@ -32,7 +32,7 @@ struct CourseDetailView: View {
                     weightWarning
                 }
                 if let standing = FinalCalculator.standing(for: course) {
-                    FinalCalculatorCard(standing: standing)
+                    FinalCalculatorCard(standing: standing, course: course)
                 }
                 elementsSection
             }
@@ -243,7 +243,14 @@ struct CourseDetailView: View {
 
 private struct FinalCalculatorCard: View {
     let standing: FinalCalculator.Standing
-    @State private var target: Double = 70
+    let course: Course
+    @State private var target: Double
+
+    init(standing: FinalCalculator.Standing, course: Course) {
+        self.standing = standing
+        self.course = course
+        _target = State(initialValue: course.targetAverage ?? 70)
+    }
 
     private static let step: Double = 5
 
@@ -285,6 +292,7 @@ private struct FinalCalculatorCard: View {
         .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.lemon))
+        .onChange(of: target) { _, new in course.targetAverage = new }
     }
 
     /// The sketch's question when only the final is left; otherwise it asks

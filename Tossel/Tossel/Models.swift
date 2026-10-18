@@ -199,6 +199,8 @@ final class Course {
     var letterGradeRaw: String?
     /// Raw value of `ScoringMode`; nil = `.weighted` (the default for older data).
     var scoringModeRaw: String?
+    /// The average wanted in this course ("what do I need on the final?"); nil = the default 70.
+    var targetAverage: Double?
     var createdAt: Date
 
     var semester: Semester?
