@@ -164,6 +164,21 @@ extension Course {
         }
     }
 
+    /// Elements in the order they come up: by the date of each one's first entry, soonest first.
+    /// Elements whose first entry has no date go last, in the usual order.
+    var elementsByDate: [GradeElement] {
+        let usual = sortedElements
+        return usual.enumerated().sorted { a, b in
+            let da = a.element.sortedEntries.first?.dueDate, db = b.element.sortedEntries.first?.dueDate
+            switch (da, db) {
+            case let (x?, y?): return x == y ? a.offset < b.offset : x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return a.offset < b.offset
+            }
+        }.map(\.element)
+    }
+
     /// Total number of dated/score-bearing entries across all elements.
     var entryCount: Int {
         elements.reduce(0) { $0 + $1.entries.count }

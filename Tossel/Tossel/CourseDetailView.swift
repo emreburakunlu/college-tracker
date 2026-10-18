@@ -217,7 +217,7 @@ struct CourseDetailView: View {
             }
         } else {
             VStack(spacing: 8) {
-                ForEach(course.sortedElements) { element in
+                ForEach(course.elementsByDate) { element in
                     ElementRow(element: element,
                                usesDirectSum: course.usesDirectSum,
                                isExpanded: expansionBinding(for: element))
