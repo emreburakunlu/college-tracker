@@ -108,6 +108,7 @@ struct CalendarView: View {
     /// First day of the week the strip shows.
     @State private var weekStart: Date = CalendarView.startOfWeek(.now)
     @State private var selectedDay: Date = Calendar.current.startOfDay(for: .now)
+    @AppStorage("calendarMode") private var mode = "list"
 
     private var items: [AssessmentItem] {
         UpcomingFeed.items(in: semesters, today: today)
@@ -132,9 +133,9 @@ struct CalendarView: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
-                    PopScreenHeader(subtitle: weekStart.formatted(.dateTime.month(.wide).year()),
+                    PopScreenHeader(subtitle: mode == "month" ? "Every date" : weekStart.formatted(.dateTime.month(.wide).year()),
                                     title: "Calendar") {
-                        HStack(spacing: 0) {
+                        if mode == "list" { HStack(spacing: 0) {
                             Button { moveWeek(-1) } label: {
                                 PopCircleIcon(systemImage: "chevron.left", dimmed: isCurrentWeek)
                             }
@@ -146,10 +147,15 @@ struct CalendarView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Next week")
-                        }
+                        } }
                     }
-                    weekStrip
-                    agenda
+                    modePicker
+                    if mode == "month" {
+                        MonthCalendarView(semesters: semesters, today: today) { editingEntry = $0 }
+                    } else {
+                        weekStrip
+                        agenda
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -169,6 +175,21 @@ struct CalendarView: View {
             let start = Calendar.current.startOfDay(for: now)
             if selectedDay < start { selectedDay = start }
             if weekStart < Self.startOfWeek(now) { weekStart = Self.startOfWeek(now) }
+        }
+    }
+
+    // MARK: - View mode
+
+    private var modePicker: some View {
+        HStack(spacing: 8) {
+            ForEach([("list", "List", "list.bullet"), ("month", "Month", "calendar")], id: \.0) { id, title, icon in
+                Button { withAnimation(.easeInOut(duration: 0.2)) { mode = id } } label: {
+                    PopChip(title: title, systemImage: icon, isSelected: mode == id)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(mode == id ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
         }
     }
 
@@ -293,7 +314,7 @@ struct CalendarView: View {
 // MARK: - Agenda card
 
 /// One upcoming item on its course's accent color, with a white status pill.
-private struct AgendaCard: View {
+struct AgendaCard: View {
     let item: AssessmentItem
 
     private var index: Int { Theme.accentIndex(of: item.course) }
