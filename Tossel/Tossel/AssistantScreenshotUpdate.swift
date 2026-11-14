@@ -41,7 +41,7 @@ enum AssistantScreenshotUpdate {
                                          readByModel: result.readByModel)
 
         // The course: a code typed in the note beats whatever the reader found in the picture.
-        var course = typed.flatMap { AssistantResolver.course($0, in: courses, active: active) }
+        let course = typed.flatMap { AssistantResolver.course($0, in: courses, active: active) }
             ?? (draft.code.isEmpty ? nil : AssistantResolver.course(draft.code, in: courses, active: active))
         if let typed { draft.code = SyllabusImport.normalizedCode(typed) }
 
