@@ -71,7 +71,7 @@ extension UserProfile {
 
     var hasName: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
 
-    /// "Emre Burak Ünlü" → "EÜ". Falls back to a person glyph when empty.
+    /// "Alex Morgan" → "AM". Falls back to a person glyph when empty.
     var initials: String {
         let parts = name
             .split(separator: " ")
@@ -87,7 +87,7 @@ extension UserProfile {
         name.split(separator: " ").first.map(String.init) ?? ""
     }
 
-    /// "Computer Engineering · İztech" — whichever halves are filled in.
+    /// "Biology · Sample University" — whichever halves are filled in.
     var subtitle: String {
         [department, school]
             .map { $0.trimmingCharacters(in: .whitespaces) }

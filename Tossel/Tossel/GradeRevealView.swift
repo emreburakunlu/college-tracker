@@ -115,7 +115,7 @@ struct GradeRevealView: View {
 
     // MARK: Copy
 
-    /// "CENG214 · LOGIC DESIGN"
+    /// "EE210 · DIGITAL LOGIC"
     private var overline: String {
         [course.code, course.name].filter { !$0.isEmpty }.joined(separator: " · ").uppercased()
     }

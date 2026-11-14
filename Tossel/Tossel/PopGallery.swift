@@ -106,7 +106,7 @@ extension PopGallery {
         ) else { return nil }
         let context = ModelContext(container)
         let semester = Semester(name: "Fall 2026/27", order: 5)
-        let course = Course(code: "CENG216", name: "Numerical Computation", credit: 3)
+        let course = Course(code: "MATH216", name: "Numerical Methods", credit: 3)
         let element = GradeElement(category: .midterm, weight: 30)
         let soon = Calendar.current.date(byAdding: .day, value: 3, to: .now)!
         let later = Calendar.current.date(byAdding: .day, value: 9, to: .now)!

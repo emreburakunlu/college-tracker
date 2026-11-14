@@ -86,7 +86,7 @@ enum SyllabusImport {
         var elements: [ElementDraft]
         /// Things the person should check, in plain words.
         var notes: [String]
-        /// "CENG463_lecture01.pdf" or "2 screenshots".
+        /// "BIO301_lecture01.pdf" or "2 screenshots".
         var sourceDescription: String
         /// Whether the on-device model read it (false = simple fallback parser).
         var readByModel: Bool
@@ -340,7 +340,7 @@ enum SyllabusImport {
 
     // MARK: - Names
 
-    /// "CENG 463" / "ceng-463" → "CENG463".
+    /// "BIO 301" / "bio-301" → "BIO301".
     static func normalizedCode(_ code: String) -> String {
         code.uppercased().filter { $0.isLetter || $0.isNumber }
     }

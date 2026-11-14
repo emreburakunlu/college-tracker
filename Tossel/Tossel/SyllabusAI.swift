@@ -163,7 +163,7 @@ private enum ModelReader {
 
     @Generable
     struct Course {
-        @Guide(description: "Course code with no spaces, e.g. CENG463")
+        @Guide(description: "Course code with no spaces, e.g. BIO301")
         var code: String
         @Guide(description: "Course title without the code")
         var name: String
@@ -227,7 +227,7 @@ enum FallbackReader {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
 
-        // "CENG 463 – Introduction to Machine Learning"
+        // "BIO 301 – Molecular Biology"
         var code = "", name = ""
         let codePattern = try? NSRegularExpression(pattern: #"\b([A-Z]{2,5})\s?(\d{3}[A-Z]?)\b"#)
         for line in lines.prefix(40) {

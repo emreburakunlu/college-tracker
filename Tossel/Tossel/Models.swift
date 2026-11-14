@@ -127,7 +127,7 @@ enum ScoringMode: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// İztech 4.0 letter-grade scale (manual entry).
+/// 4.0 letter-grade scale (manual entry).
 enum LetterGrade: String, Codable, CaseIterable, Identifiable {
     case aa = "AA"
     case ba = "BA"

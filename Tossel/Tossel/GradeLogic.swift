@@ -249,8 +249,8 @@ extension Course {
     var displayCode: String { code.isEmpty ? name : code }
 
     /// The course code split into its letter prefix and its number
-    /// ("CENG218" → ["CENG", "218"]) so the whole code fits inside a square
-    /// badge on two lines instead of being truncated to "CENG2".
+    /// ("MATH216" → ["MATH", "216"]) so the whole code fits inside a square
+    /// badge on two lines instead of being truncated to "MATH2".
     var badgeLines: [String] {
         let code = displayCode.trimmingCharacters(in: .whitespaces)
         guard !code.isEmpty else { return [] }

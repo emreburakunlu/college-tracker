@@ -141,7 +141,7 @@ struct CourseDetailView: View {
                 })
     }
 
-    /// "CENG212 · 3 CREDITS"
+    /// "PSYC101 · 3 CREDITS"
     private var overline: String {
         let credits = course.credit > 0
             ? "\(course.credit.trimmedString) CREDIT\(course.credit == 1 ? "" : "S")" : nil

@@ -4,8 +4,8 @@
 //
 //  Turns a chat message into `AssistantCommand`s with Apple's on-device
 //  model (iOS 26 + Apple Intelligence). Simple messages ("85 on midterm 2
-//  of ceng213") are handled by `AssistantQuickReader` first — instantly and
-//  on any iPhone; this is for everything else ("CENG463 counts the best 3
+//  of cs210") are handled by `AssistantQuickReader` first — instantly and
+//  on any iPhone; this is for everything else ("BIO301 counts the best 3
 //  of 4 quizzes and the final needs at least 40").
 //
 
@@ -26,7 +26,7 @@ enum AssistantAI {
 
     static var isAvailable: Bool { SyllabusAI.availability == .available }
 
-    static let helpText = "I can enter data for you — scores, letter grades, dates, new elements, weights and grading rules, or a new course. For example: “85 on midterm 2 of CENG213” or “CENG216 counts the best 3 of 4 quizzes”."
+    static let helpText = "I can enter data for you — scores, letter grades, dates, new elements, weights and grading rules, or a new course. For example: “85 on midterm 2 of CS210” or “MATH216 counts the best 3 of 4 quizzes”."
 
 
     /// What the model is told about the person's courses: every course in
@@ -97,7 +97,7 @@ private enum ModelAssistant {
     struct Action {
         @Guide(description: "logScore: a score was received. setLetterGrade: a final letter grade. setDate: when something takes place or is due. setStatus: studying / submitted / done. addElement: a new graded part of a course. setWeight: a percentage. setRule: best N of M, a minimum to pass, or bonus. createCourse: a course that isn't in the list yet.")
         var kind: Kind
-        @Guide(description: "Course code from the list, e.g. CENG213")
+        @Guide(description: "Course code from the list, e.g. CS210")
         var courseCode: String
         @Guide(description: "Graded part as the student calls it: Midterm, Final, Quiz, Homework, Lab, or a name like Term Project. Empty if not needed.")
         var element: String

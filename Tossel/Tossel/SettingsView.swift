@@ -43,7 +43,7 @@ struct SettingsView: View {
                     lookAndFeel
                     gradingAndReminders
                     yourData
-                    Text("College Tracker · Version \(appVersion) · Everything stays on your phone")
+                    Text("Tossel · Version \(appVersion) · Everything stays on your phone")
                         .popText(.caption)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
@@ -162,7 +162,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     NavigationLink(value: SettingsPage.gradeScale) {
                         HStack {
-                            settingLabel("İztech 4.0 grade scale")
+                            settingLabel("4.0 grade scale")
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 14, weight: .heavy))
@@ -312,7 +312,7 @@ enum SettingsPage: Hashable {
 
 // MARK: - Grade scale
 
-/// The İztech letter-grade table, as the old Settings card showed it.
+/// The 4.0 letter-grade table, as the old Settings card showed it.
 struct GradeScaleView: View {
     private let grades: [(LetterGrade, String)] = [
         (.aa, "90 – 100"), (.ba, "85 – 89"),
@@ -327,7 +327,7 @@ struct GradeScaleView: View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Grade scale").popText(.screenTitle)
-                Text("İztech 4.0 scale. S counts as passed but adds no GPA points.")
+                Text("4.0 scale. S counts as passed but adds no GPA points.")
                     .popText(.caption)
                 PopCard {
                     VStack(spacing: 0) {

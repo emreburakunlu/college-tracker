@@ -44,7 +44,7 @@ struct AssistantCommand {
 struct PlannedChange: Identifiable {
     let id = UUID()
     var icon: String
-    /// "CENG213 · Midterm 2"
+    /// "CS210 · Midterm 2"
     var title: String
     /// "Score 85 (was empty)"
     var detail: String
@@ -89,7 +89,7 @@ enum AssistantResolver {
             if newCodes.contains(code) { continue }   // already in the new-course draft
             guard let course = course(command.courseCode, in: courses, active: activeSemester) else {
                 plan.problems.append(command.courseCode.isEmpty
-                    ? "Which course is that for? Mention its code, e.g. CENG213."
+                    ? "Which course is that for? Mention its code, e.g. CS210."
                     : "I couldn't find a course called \(command.courseCode.uppercased()).")
                 continue
             }
@@ -114,7 +114,7 @@ enum AssistantResolver {
 
     // MARK: Matching
 
-    /// By code ("ceng 213" → CENG213), preferring the active semester when a
+    /// By code ("cs 210" → CS210), preferring the active semester when a
     /// course was retaken; then by a name fragment.
     static func course(_ text: String, in courses: [Course], active: Semester?) -> Course? {
         let code = SyllabusImport.normalizedCode(text)
@@ -445,7 +445,7 @@ enum AssistantResolver {
     }
 }
 
-/// "add CENG463 Machine Learning: midterm 30" → "midterm".
+/// "add BIO301 Molecular Biology: midterm 30" → "midterm".
 private func cleanedComponent(_ c: SyllabusImport.RawComponent) -> SyllabusImport.RawComponent {
     var c = c
     if let colon = c.name.lastIndex(of: ":") { c.name = String(c.name[c.name.index(after: colon)...]) }
@@ -496,8 +496,8 @@ enum AssistantDates {
 // MARK: - Quick reader (no model needed)
 
 /// Understands the most common messages exactly and instantly:
-///   "I got 85 on midterm 2 of ceng213", "ceng213 midterm 2: 85",
-///   "BA in CENG213", "CENG213 final is on 14 January".
+///   "I got 85 on midterm 2 of cs210", "cs210 midterm 2: 85",
+///   "BA in CS210", "CS210 final is on 14 January".
 /// Anything else goes to the on-device model.
 enum AssistantQuickReader {
 
@@ -525,7 +525,7 @@ enum AssistantQuickReader {
             }
         }
 
-        // Letter grade: "BA in CENG213", "got AA for ceng 213"
+        // Letter grade: "BA in CS210", "got AA for cs 210"
         let letters = LetterGrade.allCases.map(\.rawValue).filter { $0 != "S" && $0 != "NA" }
         if let m = text.firstMatch(of: #/\b(AA|BA|BB|CB|CC|DC|DD|FD|FF)\b/#),
            letters.contains(String(m.1)), !folded.contains("%") {
@@ -575,7 +575,7 @@ enum AssistantQuickReader {
     }
 
     static func courseCode(in text: String) -> String? {
-        // The first "letters + 3 digits" that isn't ordinary English: "I got 100 on lab 1 of ceng311"
+        // The first "letters + 3 digits" that isn't ordinary English: "I got 100 on lab 1 of chem210"
         // must not read "got 100" as a course.
         for m in text.matches(of: #/(?i)\b([a-z]{2,5})\s?(\d{3}[a-z]?)\b/#) {
             let letters = String(m.1).lowercased()

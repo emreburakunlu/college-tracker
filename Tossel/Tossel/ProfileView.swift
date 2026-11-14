@@ -29,9 +29,9 @@ struct ProfileView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     header
                     VStack(spacing: 12) {
-                        PopTextField(label: "Your name", placeholder: "Emre Burak Ünlü", text: $profile.name)
-                        PopTextField(label: "School", placeholder: "İztech", text: $profile.school)
-                        PopTextField(label: "Department", placeholder: "Computer Engineering", text: $profile.department)
+                        PopTextField(label: "Your name", placeholder: "Your full name", text: $profile.name)
+                        PopTextField(label: "School", placeholder: "Your university", text: $profile.school)
+                        PopTextField(label: "Department", placeholder: "Your major", text: $profile.department)
                         PopTextField(label: "Student ID", placeholder: "270201234", text: $profile.studentID,
                                      capitalization: .never, keyboard: .numberPad)
                     }

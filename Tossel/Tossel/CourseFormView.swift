@@ -117,7 +117,7 @@ struct CourseFormView: View {
             }
 
             PopFormSection("Course") {
-                courseField("Code (e.g. CENG214)", text: $code, capitalization: .characters)
+                courseField("Code (e.g. MATH101)", text: $code, capitalization: .characters)
                 courseField("Name (e.g. Logic Design)", text: $name, capitalization: .words)
                 courseField("Credit (e.g. 4)", text: $creditText, keyboard: .decimalPad)
                 courseField("Instructor (optional)", text: $instructor, capitalization: .words)

@@ -29,9 +29,9 @@ enum DebugDemoStore {
         MockDataSeeder.seed(context: context)
 
         let profile = UserProfile.current(in: context)
-        profile.name = "Emre Burak Ünlü"
-        profile.school = "İztech"
-        profile.department = "Computer Engineering"
+        profile.name = "Alex Morgan"
+        profile.school = "Sample University"
+        profile.department = "Biology"
         profile.startYear = 2024
 
         let semesters = (try? context.fetch(FetchDescriptor<Semester>())) ?? []
@@ -51,7 +51,7 @@ enum DebugDemoStore {
 
     private static func addCourses(to semester: Semester, context: ModelContext) {
         // A weighted course with the midterm graded and the final ahead.
-        let algo = Course(code: "CENG315", name: "Algorithms", credit: 4, instructor: "Demo Instructor")
+        let algo = Course(code: "CS315", name: "Algorithms", credit: 4, instructor: "Demo Instructor")
         algo.semester = semester
         context.insert(algo)
         add(algo, .midterm, 40, [GradeEntry(order: 0, dueDate: day(-10), score: 62, status: .done)], context)
@@ -59,7 +59,7 @@ enum DebugDemoStore {
                               GradeEntry(order: 1, dueDate: day(3), status: .studying)], context)
         add(algo, .final, 40, [GradeEntry(order: 0, dueDate: day(16))], context)
 
-        let os = Course(code: "CENG322", name: "Operating Systems", credit: 3)
+        let os = Course(code: "BIO220", name: "Cell Biology", credit: 3)
         os.semester = semester
         context.insert(os)
         add(os, .midterm, 35, [GradeEntry(order: 0, dueDate: day(3), status: .studying)], context)
@@ -67,7 +67,7 @@ enum DebugDemoStore {
         add(os, .final, 50, [GradeEntry(order: 0, dueDate: day(20))], context)
 
         // A direct-sum course.
-        let lab = Course(code: "CENG311", name: "Computer Architecture", credit: 3, scoringMode: .directSum)
+        let lab = Course(code: "CHEM210", name: "Chemistry Lab", credit: 3, scoringMode: .directSum)
         lab.semester = semester
         context.insert(lab)
         add(lab, .lab, 30, [GradeEntry(order: 0, dueDate: day(-2), score: 4, status: .done),
@@ -75,7 +75,7 @@ enum DebugDemoStore {
         add(lab, .final, 45, [GradeEntry(order: 0, dueDate: day(22))], context)
 
         // A project course whose deliverables exist but have no dates yet (calendar-screenshot test).
-        let spm = Course(code: "CENG323", name: "Software Project Management", credit: 3)
+        let spm = Course(code: "PM323", name: "Software Project Management", credit: 3)
         spm.semester = semester
         context.insert(spm)
         for (name, weight) in [("SRS", 15.0), ("SRS Review", 10.0), ("SPMP", 15.0), ("SPMP Review", 10.0)] {

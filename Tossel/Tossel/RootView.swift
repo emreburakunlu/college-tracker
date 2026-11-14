@@ -140,7 +140,7 @@ struct RootView: View {
         }
     }
 
-    /// "Hey, Emre", or a neutral greeting before a name has been set.
+    /// "Hey, Alex", or a neutral greeting before a name has been set.
     private var greetingName: String {
         let first = profile?.firstName ?? ""
         return first.isEmpty ? "Hey there" : "Hey, \(first)"

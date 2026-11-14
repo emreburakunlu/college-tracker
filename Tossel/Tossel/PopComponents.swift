@@ -223,7 +223,7 @@ struct PopGradeBadge: View {
 
 // MARK: - Course tile
 
-/// The square code tile: "CENG" over "212" on the course accent.
+/// The square code tile: "MATH" over "216" on the course accent.
 struct PopCourseTile: View {
     let course: Course
     var fill: Color = Theme.tangerine

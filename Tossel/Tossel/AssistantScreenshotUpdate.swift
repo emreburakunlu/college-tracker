@@ -56,7 +56,7 @@ enum AssistantScreenshotUpdate {
                 return Outcome(reply: "\(draft.code) isn't in your courses yet. Here's what I read — check it and save.\(calendarNote)", plan: plan)
             }
             let reply = draft.code.isEmpty
-                ? "I couldn't tell which course that is. Add its code to your message, e.g. “this is for CENG463”, and send it again."
+                ? "I couldn't tell which course that is. Add its code to your message, e.g. “this is for BIO301”, and send it again."
                 : "I found \(draft.code) but no grading information in it."
             return Outcome(reply: reply, plan: AssistantPlan())
         }
@@ -77,7 +77,7 @@ enum AssistantScreenshotUpdate {
                                         courses: [Course], active: Semester?) -> Outcome {
         let typed = AssistantQuickReader.courseCode(in: note) ?? AssistantQuickReader.courseCode(in: text)
         guard let course = typed.flatMap({ AssistantResolver.course($0, in: courses, active: active) }) else {
-            return Outcome(reply: "That looks like a calendar. Which course is it for? Add its code to your message, e.g. “enter these dates in CENG323”.",
+            return Outcome(reply: "That looks like a calendar. Which course is it for? Add its code to your message, e.g. “enter these dates in PM323”.",
                            plan: AssistantPlan())
         }
         let (matches, unmatched) = ScheduleReader.match(rows, to: course)

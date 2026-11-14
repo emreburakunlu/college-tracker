@@ -119,7 +119,7 @@ enum SyllabusReader {
 
     /// The first two pages (title, instructor) plus the pages that look most
     /// like grading or dates, in their original order, up to `limit` characters.
-    /// Footer lines repeated on most pages ("Prof. X | CENG 463 … 4/17") are removed.
+    /// Footer lines repeated on most pages ("Prof. X | BIO 301 … 4/17") are removed.
     static func relevantText(_ pages: [String], limit: Int = 6_000) -> String {
         let pages = removingRepeatedLines(pages)
         guard pages.joined().count > limit else { return pages.joined(separator: "\n\n") }

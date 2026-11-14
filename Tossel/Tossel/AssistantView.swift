@@ -3,7 +3,7 @@
 //  Tossel
 //
 //  The assistant chat: type what happened ("I got 85 on midterm 2 of
-//  CENG213", "CENG216 counts the best 3 of 4 quizzes") and it proposes the
+//  CS210", "MATH216 counts the best 3 of 4 quizzes") and it proposes the
 //  exact changes. Nothing is entered until Apply, and Undo stays available.
 //  The paperclip imports a syllabus; new courses open in the course form.
 //
@@ -45,9 +45,9 @@ struct AssistantView: View {
     }
 
     private let examples = [
-        "I got 85 on midterm 2 of CENG213",
-        "CENG216 counts the best 3 of 4 quizzes",
-        "Add a term project worth 20% to CENG218",
+        "I got 85 on midterm 2 of CS210",
+        "MATH216 counts the best 3 of 4 quizzes",
+        "Add a term project worth 20% to CS218",
     ]
 
     var body: some View {
@@ -323,7 +323,7 @@ struct AssistantView: View {
                     commands = []
                     reply = AssistantAI.isAvailable
                         ? "I couldn't work that one out. Try one change at a time, with the course code — e.g. “82 on quiz 5 of PHYS122”."
-                        : "On this iPhone I understand simple messages like “85 on midterm 2 of CENG213”, “BA in CENG218” or “CENG212 final is on 14 January”. Use Edit course for anything else."
+                        : "On this iPhone I understand simple messages like “85 on midterm 2 of CS210”, “BA in CS218” or “PSYC101 final is on 14 January”. Use Edit course for anything else."
                 }
             }
             let plan = AssistantResolver.plan(commands ?? [], courses: courses, activeSemester: active,

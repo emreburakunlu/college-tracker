@@ -39,7 +39,7 @@ struct OnboardingView: View {
 
     @State private var step = 0
     @State private var name = ""
-    @State private var school = "İztech"
+    @State private var school = ""
     @State private var department = ""
     @State private var startYear = 0
     @State private var avatarData: Data?
@@ -158,9 +158,9 @@ struct OnboardingView: View {
                 }
 
                 VStack(spacing: 12) {
-                    PopTextField(label: "Your name", placeholder: "Emre Burak Ünlü", text: $name)
-                    PopTextField(label: "School", placeholder: "İztech", text: $school)
-                    PopTextField(label: "Department", placeholder: "Computer Engineering", text: $department)
+                    PopTextField(label: "Your name", placeholder: "Your full name", text: $name)
+                    PopTextField(label: "School", placeholder: "Your university", text: $school)
+                    PopTextField(label: "Department", placeholder: "Your major", text: $department)
                 }
 
                 StartYearChips(year: $startYear)

@@ -80,7 +80,7 @@ struct MainTabView: View {
         .tracksToday($today)
         .fullScreenCover(item: $reveal.course) { GradeRevealView(course: $0) }
         #if DEBUG
-        // Launch with `-revealDemo CENG214` to open the grade reveal for that course.
+        // Launch with `-revealDemo EE210` to open the grade reveal for that course.
         .task {
             guard let code = UserDefaults.standard.string(forKey: "revealDemo") else { return }
             reveal.course = semesters.flatMap(\.courses).first { $0.code == code }
