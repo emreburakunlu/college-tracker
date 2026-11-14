@@ -227,8 +227,9 @@ enum AssistantResolver {
     }
 
     private static func letterChange(_ c: AssistantCommand, _ course: Course) throws -> PlannedChange {
-        guard let letter = LetterGrade(rawValue: c.letter.uppercased().trimmingCharacters(in: .whitespaces)) else {
-            throw Problem(message: "“\(c.letter)” isn't a letter grade. Use AA, BA, BB, CB, CC, DC, DD, FD, FF, NA or S.")
+        guard let letter = LetterGrade(rawValue: c.letter.trimmingCharacters(in: .whitespaces)) else {
+            let options = LetterGrade.allCases.map(\.rawValue).joined(separator: ", ")
+            throw Problem(message: "“\(c.letter)” isn't on your grade scale. Use \(options).")
         }
         let before = course.letterGrade
         return PlannedChange(
@@ -525,11 +526,9 @@ enum AssistantQuickReader {
             }
         }
 
-        // Letter grade: "BA in CS210", "got AA for cs 210"
-        let letters = LetterGrade.allCases.map(\.rawValue).filter { $0 != "S" && $0 != "NA" }
-        if let m = text.firstMatch(of: #/\b(AA|BA|BB|CB|CC|DC|DD|FD|FF)\b/#),
-           letters.contains(String(m.1)), !folded.contains("%") {
-            return [AssistantCommand(kind: .setLetterGrade, courseCode: code, letter: String(m.1))]
+        // Letter grade: "BA in CS210", "got a B+ for cs 210"
+        if !folded.contains("%"), let letter = AssistantLetters.find(in: text) {
+            return [AssistantCommand(kind: .setLetterGrade, courseCode: code, letter: letter)]
         }
 
         guard let (elementName, number) = elementMention(in: folded) else { return nil }
@@ -625,5 +624,40 @@ private extension String {
     var capitalizedFirst: String {
         guard let first else { return self }
         return first.uppercased() + dropFirst()
+    }
+}
+
+// MARK: - Letter grades in a message
+
+/// Finds a letter grade from the user's own scale in a message. Two-character
+/// letters ("BA", "CC", "B+") are recognised anywhere; a single capital letter
+/// ("B") only right after "got/get/received/earned (a/an)" or right before
+/// "in/for", so the article "a" or a stray "I" is never read as a grade.
+/// Letters that can be words too ("NA", "S", "P", "W") need that context as well.
+enum AssistantLetters {
+    static func find(in text: String) -> String? {
+        let scale = LetterGrade.allCases
+        // Longest first so "B+" wins over "B".
+        let letters = scale.map(\.rawValue).filter { !$0.isEmpty }.sorted { $0.count > $1.count }
+        let ambiguous = Set(scale.filter { $0.isPassFail || $0.rawValue.uppercased() == "NA" }.map(\.rawValue))
+        let edgeBefore = #"(?<![A-Za-z0-9+\-])"#
+        let edgeAfter = #"(?![A-Za-z0-9+\-])"#
+        for letter in letters {
+            let l = NSRegularExpression.escapedPattern(for: letter)
+            var patterns = [
+                #"(?i:\b(?:got|get|received|earned|gave me)\s+(?:an?\s+)?)"# + edgeBefore + "(" + l + ")" + edgeAfter,
+                edgeBefore + "(" + l + ")" + #"\s+(?i:in|for)\b"#,
+            ]
+            if letter.count >= 2 && !ambiguous.contains(letter) {
+                patterns.append(edgeBefore + "(" + l + ")" + edgeAfter)
+            }
+            for p in patterns {
+                guard let re = try? NSRegularExpression(pattern: p),
+                      let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                      let r = Range(m.range(at: 1), in: text) else { continue }
+                return String(text[r])
+            }
+        }
+        return nil
     }
 }

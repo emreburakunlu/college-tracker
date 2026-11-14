@@ -634,16 +634,32 @@ enum MockDataSeeder {
 
     // MARK: - Helpers
 
+    /// Sample grades on a 4.0 scale; stored as the nearest letter on the
+    /// user's own scale (`.s` = its pass/fail letter, if it has one).
+    enum SampleGrade {
+        case aa, ba, bb, cb, cc, s
+        var fourPoint: Double? {
+            switch self {
+            case .aa: return 4.0
+            case .ba: return 3.5
+            case .bb: return 3.0
+            case .cb: return 2.5
+            case .cc: return 2.0
+            case .s:  return nil
+            }
+        }
+    }
+
     @discardableResult
     private static func course(_ code: String, _ name: String,
                                 credit: Double,
                                 instructor: String,
-                                grade: LetterGrade?,
+                                grade: SampleGrade?,
                                 scoring: ScoringMode = .weighted,
                                 context: ModelContext,
                                 semester: Semester) -> Course {
         let c = Course(code: code, name: name, credit: credit,
-                       instructor: instructor, letterGradeRaw: grade?.rawValue,
+                       instructor: instructor, letterGradeRaw: grade.flatMap { LetterGrade.closest(toFourPoint: $0.fourPoint)?.rawValue },
                        scoringMode: scoring)
         c.semester = semester
         context.insert(c)

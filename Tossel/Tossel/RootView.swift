@@ -166,7 +166,7 @@ struct RootView: View {
             GPAHeroCard(
                 title: "Cumulative GPA",
                 gpa: cumulativeGPA,
-                caption: "out of 4.00",
+                caption: "out of \(GradeScaleStore.shared.scale.maxPoints.gpaString)",
                 fill: Theme.grape,
                 text: Theme.white,
                 track: Theme.white.opacity(0.28),
@@ -307,7 +307,7 @@ private struct GPAHeroCard: View {
                         .minimumScaleFactor(0.8)
                         .frame(height: 58, alignment: .leading)
                 }
-                PopProgressBar(fraction: (gpa ?? 0) / 4.0, track: track, fill: bar)
+                PopProgressBar(fraction: (gpa ?? 0) / GradeScaleStore.shared.scale.maxPoints, track: track, fill: bar)
                     .padding(.top, 8)
                 Text(caption)
                     .font(PopTextStyle.caption.font)
@@ -317,7 +317,7 @@ private struct GPAHeroCard: View {
             .foregroundStyle(text)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title), \(gpa?.gpaString ?? "not available") out of 4, \(caption)")
+        .accessibilityLabel("\(title), \(gpa?.gpaString ?? "not available") \(caption)")
     }
 }
 

@@ -109,7 +109,7 @@ private enum ModelAssistant {
         var weight: Double
         @Guide(description: "Date exactly as the student wrote it, e.g. 16 November or next Friday. Empty if none.")
         var date: String
-        @Guide(description: "Letter grade such as AA, BA, BB, CB, CC, DC, DD, FD, FF, NA or S. Empty if none.")
+        @Guide(description: "The letter grade exactly as the user wrote it, e.g. A, B+, BA or S. Empty if none.")
         var letter: String
         @Guide(description: "studying, submitted, done or notStarted. Empty if none.")
         var status: String

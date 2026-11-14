@@ -86,7 +86,7 @@ struct CourseFormView: View {
     @State private var creditText = ""
     @State private var instructor = ""
     @State private var hasLetter = false
-    @State private var letter: LetterGrade = .aa
+    @State private var letter = LetterGrade.allCases.first?.rawValue ?? ""
     @State private var scoringMode: ScoringMode = .weighted
     @State private var drafts: [ElementDraft] = []
     @State private var loaded = false
@@ -173,13 +173,16 @@ struct CourseFormView: View {
                             Picker("Letter grade", selection: $letter) {
                                 ForEach(LetterGrade.allCases) { g in
                                     Text(g.isPassFail
-                                         ? "\(g.rawValue)  (pass/fail)"
+                                         ? "\(g.rawValue)  (no GPA)"
                                          : "\(g.rawValue)  (\(g.points.gpaString))")
-                                        .tag(g)
+                                        .tag(g.rawValue)
+                                }
+                                if LetterGrade(rawValue: letter) == nil, !letter.isEmpty {
+                                    Text("\(letter)  (not on your scale)").tag(letter)
                                 }
                             }
                         } label: {
-                            PopOutlinePill(title: letter.rawValue, systemImage: "chevron.up.chevron.down")
+                            PopOutlinePill(title: letter, systemImage: "chevron.up.chevron.down")
                         }
                     }
                 }
@@ -502,9 +505,9 @@ struct CourseFormView: View {
         creditText = course.credit.trimmedString
         instructor = course.instructor
         scoringMode = course.scoringMode
-        if let lg = course.letterGrade {
+        if let raw = course.letterGradeRaw {
             hasLetter = true
-            letter = lg
+            letter = raw
         }
         drafts = course.sortedElements.map { el in
             ElementDraft(
@@ -599,7 +602,7 @@ struct CourseFormView: View {
 
     private func save() {
         let credit = number(creditText)
-        let letterRaw = hasLetter ? letter.rawValue : nil
+        let letterRaw = hasLetter && !letter.isEmpty ? letter : nil
         let previousLetter = course?.letterGradeRaw
 
         let target: Course

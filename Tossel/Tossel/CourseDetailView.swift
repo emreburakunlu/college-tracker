@@ -119,6 +119,10 @@ struct CourseDetailView: View {
                         ForEach(LetterGrade.allCases) { g in
                             Text(g.rawValue).tag(Optional(g.rawValue))
                         }
+                        // Keep a letter from before the scale changed selectable.
+                        if let raw = course.letterGradeRaw, LetterGrade(rawValue: raw) == nil {
+                            Text("\(raw) (not on your scale)").tag(Optional(raw))
+                        }
                     }
                 } label: {
                     PopGradeBadge(grade: course.letterGrade,

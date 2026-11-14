@@ -201,39 +201,43 @@ enum Theme {
 
     // MARK: Semantic color helpers
 
+    /// By how far up the user's scale the GPA is (3.5 / 3.0 / 2.0 on a 4.0 scale).
     static func gpaColor(_ gpa: Double) -> Color {
-        switch gpa {
-        case 3.5...:    return mint
-        case 3.0..<3.5: return grape
-        case 2.0..<3.0: return tangerine
-        default:        return danger
+        switch gpa / GradeScaleStore.shared.scale.maxPoints {
+        case 0.875...:      return mint
+        case 0.75..<0.875:  return grape
+        case 0.5..<0.75:    return tangerine
+        default:            return danger
         }
     }
 
-    /// Grade colour hierarchy, the same everywhere: green for AA through
-    /// yellow and orange to red for FF. Independent of course colours.
-    /// S (pass/fail, no GPA points) is lilac; NA (absent) is muted.
+    /// Grade colour hierarchy, the same everywhere and on any scale: green
+    /// at the top of the scale through yellow and orange to red at zero.
+    /// No-GPA grades (pass/fail, withdrawn) are lilac; a letter that isn't on
+    /// the current scale is muted.
+    private static let gradeRamp: [Color] = [
+        mint, Color(hex: 0x5FD07A), Color(hex: 0xA6DB55), lemon, Color(hex: 0xFFB13A),
+        tangerine, Color(hex: 0xF2562B), Color(hex: 0xDB3B26), danger
+    ]
+
+    private static func rampIndex(_ grade: LetterGrade) -> Int {
+        Int(((1 - grade.fraction) * Double(gradeRamp.count - 1)).rounded())
+    }
+
     static func letterColor(_ grade: LetterGrade) -> Color {
-        switch grade {
-        case .aa: return mint
-        case .ba: return Color(hex: 0x5FD07A)
-        case .bb: return Color(hex: 0xA6DB55)
-        case .cb: return lemon
-        case .cc: return Color(hex: 0xFFB13A)
-        case .dc: return tangerine
-        case .dd: return Color(hex: 0xF2562B)
-        case .fd: return Color(hex: 0xDB3B26)
-        case .ff: return danger
-        case .na: return muted
-        case .s:  return lilac
+        switch grade.kind {
+        case .noGPA:      return lilac
+        case .notOnScale: return muted
+        case .graded, .failing: return gradeRamp[rampIndex(grade)]
         }
     }
 
-    /// Text on a grade badge: white on the dark end (FD, FF, NA), ink otherwise.
+    /// Text on a grade badge: white on the dark (red) end, ink otherwise.
     static func textOnLetter(_ grade: LetterGrade) -> Color {
-        switch grade {
-        case .fd, .ff, .na: return white
-        default:            return ink
+        switch grade.kind {
+        case .noGPA:      return ink
+        case .notOnScale: return white
+        case .graded, .failing: return rampIndex(grade) >= gradeRamp.count - 2 ? white : ink
         }
     }
 

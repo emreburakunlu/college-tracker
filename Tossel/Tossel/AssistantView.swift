@@ -323,7 +323,7 @@ struct AssistantView: View {
                     commands = []
                     reply = AssistantAI.isAvailable
                         ? "I couldn't work that one out. Try one change at a time, with the course code — e.g. “82 on quiz 5 of PHYS122”."
-                        : "On this iPhone I understand simple messages like “85 on midterm 2 of CS210”, “BA in CS218” or “PSYC101 final is on 14 January”. Use Edit course for anything else."
+                        : "On this iPhone I understand simple messages like “85 on midterm 2 of CS210”, “B in CS218” or “PSYC101 final is on 14 January”. Use Edit course for anything else."
                 }
             }
             let plan = AssistantResolver.plan(commands ?? [], courses: courses, activeSemester: active,

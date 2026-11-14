@@ -145,7 +145,7 @@ extension GradeElement {
 
 extension Course {
     var letterGrade: LetterGrade? {
-        get { letterGradeRaw.flatMap { LetterGrade(rawValue: $0) } }
+        get { letterGradeRaw.map(LetterGrade.stored) }
         set { letterGradeRaw = newValue?.rawValue }
     }
 
@@ -239,10 +239,10 @@ extension Course {
         return bonusPoints > 0 ? min(base + bonusPoints, 100) : base
     }
 
-    var gpaPoints: Double? { letterGrade?.points }
+    var gpaPoints: Double? { letterGrade.flatMap { $0.countsInGPA ? $0.points : nil } }
 
     var countsTowardGPA: Bool {
-        guard let letterGrade, !letterGrade.isPassFail else { return false }
+        guard let letterGrade, letterGrade.countsInGPA else { return false }
         return credit > 0
     }
 

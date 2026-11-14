@@ -294,7 +294,9 @@ struct ConfettiPiece {
     static func burst(count: Int = 110) -> [ConfettiPiece] {
         let palette: [Color] = [Theme.lemon, Theme.mint, Theme.tangerine, .white, Theme.lilac, Theme.lemon, Theme.tangerine]
         let kinds: [Kind] = [.dot, .dot, .dot, .tile, .tile, .tile, .pill, .pill, .pill, .badge, .badge]
-        let letters = ["AA", "AA", "BA", "BB", "CB", "S"]
+        let scaleLetters = LetterGrade.allCases.filter { $0.kind == .graded }.map(\.rawValue)
+        let top = Array(scaleLetters.prefix(4))
+        let letters = top.isEmpty ? ["A"] : [top[0]] + top
         return (0..<count).map { i in
             let left = i % 2 == 0
             let a = Double.random(in: 32...78)

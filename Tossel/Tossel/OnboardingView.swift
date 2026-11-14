@@ -45,6 +45,7 @@ struct OnboardingView: View {
     @State private var avatarData: Data?
     @State private var photoItem: PhotosPickerItem?
     @State private var seedSampleData = false
+    @Bindable private var gradeScale = GradeScaleStore.shared
 
     /// Intro pages, then the profile step.
     private var lastStep: Int { introPages.count }
@@ -164,6 +165,25 @@ struct OnboardingView: View {
                 }
 
                 StartYearChips(year: $startYear)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("GRADE SCALE")
+                        .font(PopFont.make(size: 13, weight: .heavy))
+                        .tracking(13 * 0.04)
+                        .foregroundStyle(Theme.muted)
+                    PopChipPicker(options: GradeScale.presets.map(\.name),
+                                  selection: Binding(
+                                    get: { gradeScale.scale.matchingPreset?.name ?? "" },
+                                    set: { name in
+                                        if let p = GradeScale.presets.first(where: { $0.name == name }) {
+                                            gradeScale.scale = p.copy()
+                                        }
+                                    }),
+                                  title: { $0 })
+                    Text("The letters your university gives. You can fine-tune them in Settings.")
+                        .font(PopFont.make(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.muted)
+                }
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("START WITH")

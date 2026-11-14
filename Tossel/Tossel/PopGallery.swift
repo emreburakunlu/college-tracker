@@ -55,7 +55,7 @@ struct PopGallery: View {
                             Text("3 credits · avg 72%").popText(.caption)
                         }
                         Spacer()
-                        PopGradeBadge(grade: .cb)
+                        PopGradeBadge(grade: LetterGrade.closest(toFourPoint: 2.5))
                     }
                     .padding(EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14))
                 }
@@ -71,7 +71,7 @@ struct PopGallery: View {
                 }
 
                 HStack(spacing: 8) {
-                    ForEach([LetterGrade.aa, .bb, .cc, .dd, .ff], id: \.self) { g in
+                    ForEach(LetterGrade.allCases.prefix(6)) { g in
                         PopGradeBadge(grade: g)
                     }
                     PopAvatar(profile: nil)

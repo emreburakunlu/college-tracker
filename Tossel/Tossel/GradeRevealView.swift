@@ -122,26 +122,25 @@ struct GradeRevealView: View {
 
     private var headline: String {
         guard let grade else { return "Saved" }
-        switch grade {
-        case .s:  return "Passed!"
-        case .na: return "Marked NA"
-        case .ff, .fd: return "It's \(grade.rawValue)."
-        default:
-            let article = grade.rawValue.first == "A" ? "an" : "a"
-            return "You got \(article) \(grade.rawValue)!"
-        }
+        if grade.isPassFail { return ["S", "P"].contains(grade.rawValue.uppercased()) ? "Passed!" : "Marked \(grade.rawValue)" }
+        if grade.isFailing || !grade.isOnScale { return "It's \(grade.rawValue)." }
+        // "an A", "an F", "an S"; "a B"
+        let article = "AEFHILMNORSX".contains(grade.rawValue.uppercased().first ?? " ") ? "an" : "a"
+        return "You got \(article) \(grade.rawValue)!"
     }
 
     private var message: String {
         guard let grade else { return "" }
-        switch grade {
-        case .aa: return "That's a perfect 4.0 for this course."
-        case .ba: return "3.5 points — one step from the top."
-        case .bb: return "A solid 3.0 for this course."
-        case .cb, .cc: return "\(grade.points.gpaString) points. It's in the bag."
-        case .dc, .dd: return "\(grade.points.gpaString) points — a pass is a pass."
-        case .s:  return "Pass/fail courses don't change your GPA."
-        case .na, .ff, .fd: return "That one's done. The next one is a fresh start."
+        if grade.isPassFail { return "This one doesn't change your GPA." }
+        if !grade.isOnScale { return "That letter isn't on your grade scale, so it isn't in your GPA." }
+        if grade.isFailing { return "That one's done. The next one is a fresh start." }
+        let pts = grade.points.gpaString
+        if grade.isTop { return "That's a perfect \(pts) for this course." }
+        switch grade.fraction {
+        case 0.85...: return "\(pts) points — one step from the top."
+        case 0.7...:  return "A solid \(pts) for this course."
+        case 0.45...: return "\(pts) points. It's in the bag."
+        default:      return "\(pts) points — a pass is a pass."
         }
     }
 

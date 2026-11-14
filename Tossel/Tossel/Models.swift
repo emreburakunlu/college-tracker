@@ -127,49 +127,7 @@ enum ScoringMode: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// 4.0 letter-grade scale (manual entry).
-enum LetterGrade: String, Codable, CaseIterable, Identifiable {
-    case aa = "AA"
-    case ba = "BA"
-    case bb = "BB"
-    case cb = "CB"
-    case cc = "CC"
-    case dc = "DC"
-    case dd = "DD"
-    case fd = "FD"
-    case ff = "FF"
-    case na = "NA"
-    /// Satisfactory — pass/fail courses (HIST, TURK). Carries no GPA points.
-    case s  = "S"
-
-    var id: String { rawValue }
-
-    var points: Double {
-        switch self {
-        case .aa: return 4.0
-        case .ba: return 3.5
-        case .bb: return 3.0
-        case .cb: return 2.5
-        case .cc: return 2.0
-        case .dc: return 1.5
-        case .dd: return 1.0
-        case .fd: return 0.5
-        case .ff: return 0.0
-        case .na: return 0.0
-        case .s:  return 0.0
-        }
-    }
-
-    var isFailing: Bool {
-        switch self {
-        case .ff, .fd, .na: return true
-        default: return false
-        }
-    }
-
-    /// Pass/fail grades are recorded but never averaged into the GPA.
-    var isPassFail: Bool { self == .s }
-}
+// Letter grades and their points live in GradeScale.swift (configurable).
 
 // MARK: - Models
 
