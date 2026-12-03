@@ -250,17 +250,3 @@ enum Theme {
         }
     }
 }
-
-// MARK: - Legacy names
-//
-// UserProfile.swift (kept unchanged during the redesign) still draws its old
-// AvatarView with these two. Nothing else should use them.
-
-extension Theme {
-    static var accent: Color { grape }
-
-    static var brandGradient: LinearGradient {
-        LinearGradient(colors: [grape, lilac],
-                       startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-}

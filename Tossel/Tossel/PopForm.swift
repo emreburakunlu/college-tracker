@@ -10,7 +10,6 @@
 import SwiftUI
 
 // MARK: - Sheet scaffold
-
 /// Paper-coloured sheet: Cancel pill, centred title, Save pill, then a
 /// scrolling stack of `PopFormSection`s.
 struct PopSheet<Content: View>: View {

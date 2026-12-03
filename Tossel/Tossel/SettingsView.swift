@@ -3,7 +3,6 @@
 //  Tossel
 //
 //  Settings — profile card, look & feel, grading & reminders, your data.
-//  Sketch: PopSettings.dc.html.
 //
 
 import SwiftUI

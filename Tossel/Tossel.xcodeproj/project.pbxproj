@@ -6,12 +6,40 @@
 	objectVersion = 70;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		3CEE8F0F91F7167A98B71BE7 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 94C2F89CA863915EFA62D250 /* Foundation.framework */; };
+		F9E3CBDEDB9E90454F542127 /* GradeLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 885CC9B7D563E07CC4102923 /* GradeLogicTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AA6E79CB3EFA92F151CCE87C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C0110000000000000000A00A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0110000000000000000A006;
+			remoteInfo = Tossel;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		885CC9B7D563E07CC4102923 /* GradeLogicTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GradeLogicTests.swift; sourceTree = "<group>"; };
+		94C2F89CA863915EFA62D250 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		C0110000000000000000A001 /* Tossel.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tossel.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FDA01B9554452F5A49E942F8 /* TosselTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TosselTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		C0110000000000000000A002 /* Tossel */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Tossel; sourceTree = "<group>"; };
+		C0110000000000000000A002 /* Tossel */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Tossel;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -22,14 +50,41 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E2EBD8B5DFFF0DE90A0ADFAC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3CEE8F0F91F7167A98B71BE7 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		2797784D429837229F581E5C /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				D9F4364D9A454E7593FD1D65 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		465EEF698F319551634D642F /* TosselTests */ = {
+			isa = PBXGroup;
+			children = (
+				885CC9B7D563E07CC4102923 /* GradeLogicTests.swift */,
+			);
+			name = TosselTests;
+			path = TosselTests;
+			sourceTree = "<group>";
+		};
 		C0110000000000000000A004 = {
 			isa = PBXGroup;
 			children = (
 				C0110000000000000000A002 /* Tossel */,
 				C0110000000000000000A005 /* Products */,
+				2797784D429837229F581E5C /* Frameworks */,
+				465EEF698F319551634D642F /* TosselTests */,
 			);
 			sourceTree = "<group>";
 		};
@@ -37,13 +92,40 @@
 			isa = PBXGroup;
 			children = (
 				C0110000000000000000A001 /* Tossel.app */,
+				FDA01B9554452F5A49E942F8 /* TosselTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		D9F4364D9A454E7593FD1D65 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				94C2F89CA863915EFA62D250 /* Foundation.framework */,
+			);
+			name = iOS;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		3258443483899BC545462AC1 /* TosselTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1EAF926A7F7FD54938B52F2 /* Build configuration list for PBXNativeTarget "TosselTests" */;
+			buildPhases = (
+				2AAEBCBD0D57CB7FA6D82C4A /* Sources */,
+				E2EBD8B5DFFF0DE90A0ADFAC /* Frameworks */,
+				EA60B598DAAA5067AA45C8EC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8E052646A7F6E050C9B02E99 /* PBXTargetDependency */,
+			);
+			name = TosselTests;
+			productName = TosselTests;
+			productReference = FDA01B9554452F5A49E942F8 /* TosselTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		C0110000000000000000A006 /* Tossel */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = C0110000000000000000A007 /* Build configuration list for PBXNativeTarget "Tossel" */;
@@ -60,8 +142,6 @@
 				C0110000000000000000A002 /* Tossel */,
 			);
 			name = Tossel;
-			packageProductDependencies = (
-			);
 			productName = Tossel;
 			productReference = C0110000000000000000A001 /* Tossel.app */;
 			productType = "com.apple.product-type.application";
@@ -96,6 +176,7 @@
 			projectRoot = "";
 			targets = (
 				C0110000000000000000A006 /* Tossel */,
+				3258443483899BC545462AC1 /* TosselTests */,
 			);
 		};
 /* End PBXProject section */
@@ -108,9 +189,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		EA60B598DAAA5067AA45C8EC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		2AAEBCBD0D57CB7FA6D82C4A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F9E3CBDEDB9E90454F542127 /* GradeLogicTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C0110000000000000000A008 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -119,6 +215,15 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		8E052646A7F6E050C9B02E99 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = Tossel;
+			target = C0110000000000000000A006 /* Tossel */;
+			targetProxy = AA6E79CB3EFA92F151CCE87C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		C0110000000000000000A00C /* Debug */ = {
@@ -298,9 +403,55 @@
 			};
 			name = Release;
 		};
+		C0C31E1A12477B5F5B363426 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.emre.CollegeTracker.Tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Tossel.app/Tossel";
+			};
+			name = Debug;
+		};
+		EF4A7225A4EB650753A518C5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.emre.CollegeTracker.Tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Tossel.app/Tossel";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		A1EAF926A7F7FD54938B52F2 /* Build configuration list for PBXNativeTarget "TosselTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EF4A7225A4EB650753A518C5 /* Release */,
+				C0C31E1A12477B5F5B363426 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		C0110000000000000000A007 /* Build configuration list for PBXNativeTarget "Tossel" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

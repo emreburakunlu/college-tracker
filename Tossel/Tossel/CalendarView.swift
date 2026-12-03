@@ -96,7 +96,6 @@ extension View {
 // MARK: - View
 
 /// Week strip + agenda of everything still ahead, grouped by day.
-/// Sketch: PopCalendar.dc.html.
 ///
 /// The strip starts on the current week and only moves forward — the agenda
 /// shows what's upcoming (UpcomingFeed), and history lives on each course page.

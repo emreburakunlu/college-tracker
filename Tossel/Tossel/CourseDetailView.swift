@@ -4,7 +4,7 @@
 //
 //  Course page — tilted header card, "Average so far" / "If final = 0",
 //  the final calculator, and one row per grade element that expands into
-//  its inline-editable entries. Sketch: PopCourse.dc.html.
+//  its inline-editable entries.
 //
 
 import SwiftUI
@@ -299,7 +299,7 @@ private struct FinalCalculatorCard: View {
         .onChange(of: target) { _, new in course.targetAverage = new }
     }
 
-    /// The sketch's question when only the final is left; otherwise it asks
+    /// The question shown when only the final is left; otherwise it asks
     /// about everything still ungraded.
     private var title: String {
         let onlyFinal = standing.remaining.count == 1 && standing.remaining[0].category == .final

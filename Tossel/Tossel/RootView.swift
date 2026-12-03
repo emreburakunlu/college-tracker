@@ -3,7 +3,7 @@
 //  Tossel
 //
 //  Home — greeting, cumulative and term GPA cards, what's coming up, the
-//  active semester's courses, and the "+" button. Sketch: Main.dc.html.
+//  active semester's courses, and the "+" button.
 //
 
 import SwiftUI

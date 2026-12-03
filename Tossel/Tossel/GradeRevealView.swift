@@ -4,14 +4,13 @@
 //
 //  The celebration shown after a letter grade is saved: the grade on a big
 //  tilted badge, the course's semester GPA, confetti and a success haptic.
-//  Sketch: PopReveal.dc.html. Turned off with Settings › Confetti & haptics.
+//  Turned off with Settings › Confetti & haptics.
 //
 
 import SwiftUI
 import SwiftData
 
 // MARK: - Trigger
-
 /// CourseFormView reports newly saved letter grades here; MainTabView
 /// presents the reveal once the form sheet has gone.
 @Observable
@@ -176,7 +175,7 @@ struct GradeRevealView: View {
 
 // MARK: - Confetti
 
-/// Pop-colored pieces drifting down. Static (as in the sketch) when Reduce
+/// Pop-colored pieces drifting down. Static when Reduce
 /// Motion is on.
 private struct ConfettiView: View {
     let animated: Bool

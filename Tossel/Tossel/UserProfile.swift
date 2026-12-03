@@ -115,36 +115,3 @@ extension UserProfile {
         }
     }
 }
-
-// MARK: - Avatar
-
-/// Circular avatar: the chosen photo if there is one, otherwise initials on a
-/// brand gradient, otherwise a person glyph.
-struct AvatarView: View {
-    let profile: UserProfile?
-    var size: CGFloat = 40
-
-    var body: some View {
-        ZStack {
-            Circle().fill(Theme.brandGradient)
-
-            if let data = profile?.avatarData, let image = UIImage(data: data) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else if let initials = profile?.initials, !initials.isEmpty {
-                Text(initials)
-                    .font(.system(size: size * 0.40, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-            } else {
-                Image(systemName: "person.fill")
-                    .font(.system(size: size * 0.44))
-                    .foregroundStyle(Color.white.opacity(0.9))
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
-        .shadow(color: Theme.accent.opacity(0.30), radius: 5, x: 0, y: 2)
-    }
-}

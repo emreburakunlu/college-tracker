@@ -11,7 +11,31 @@ build/
 
 # macOS
 .DS_Store
+**/.DS_Store
 
 # SwiftPM
 .swiftpm/
 .build/
+
+# Local tooling and secrets
+.cl[a]ude/
+CL[A]UDE.md
+*.local.json
+.env
+.env.*
+*.p8
+*.p12
+*.mobileprovision
+
+# Generated and scratch files
+*.log
+*.zip
+*.xcarchive
+*.xcresult
+.venv/
+venv/
+__pycache__/
+*.pyc
+.Trash/
+docs/privacy/
+**/xcshareddata/xcodecloud/

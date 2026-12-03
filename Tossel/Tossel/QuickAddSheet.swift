@@ -4,7 +4,7 @@
 //
 //  "Add a score" — the fastest way to log a grade: pick a course, an
 //  element and (when it has several) which entry, then type the score on a
-//  big keypad. Sketch: PopAddSheet.dc.html. Opened from Home's "+" and from
+//  big keypad. Opened from Home's "+" and from
 //  a course page's "Add" button.
 //
 //  The score goes onto an existing entry (the first ungraded one by default)
@@ -173,7 +173,7 @@ struct QuickAddSheet: View {
     // MARK: Element picker
 
     /// The course's own elements, custom ones included. Up to five share the
-    /// width like the sketch; more scroll sideways.
+    /// width; more scroll sideways.
     private var elementPicker: some View {
         let elements = course?.sortedElements ?? []
         return Group {

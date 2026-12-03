@@ -4,7 +4,7 @@
 //
 //  First-launch flow: three intro pages, then "Who's studying?" — the
 //  profile step with the sample-data / fresh-start choice.
-//  Sketches: PopWelcome.dc.html, PopProfile.dc.html.
+//
 //
 
 import SwiftUI

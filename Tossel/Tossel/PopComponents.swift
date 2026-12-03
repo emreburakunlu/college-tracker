@@ -305,7 +305,7 @@ enum PopTab: Int, CaseIterable, Identifiable {
     }
 }
 
-/// Pushed screens whose sketch has no tab bar (the course page) set this so
+/// Pushed screens that hide the tab bar (the course page) set this so
 /// MainTabView hides the bar while they are on screen.
 struct PopTabBarHiddenKey: PreferenceKey {
     static let defaultValue = false

@@ -2,8 +2,8 @@
 //  PopGallery.swift
 //  Tossel
 //
-//  Debug-only sheet of every Pop component, for checking them against the
-//  sketches. Launch with `-popGallery YES` to open the app straight into it.
+//  Debug-only sheet of every Pop component, for checking them side by side.
+//  Launch with `-popGallery YES` to open the app straight into it.
 //
 
 #if DEBUG

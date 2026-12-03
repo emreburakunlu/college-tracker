@@ -3,7 +3,7 @@
 //  Tossel
 //
 //  Semesters — cumulative GPA hero, the current-semester prompt, and one
-//  card per semester, newest first. Sketch: PopSemesters.dc.html.
+//  card per semester, newest first.
 //
 
 import SwiftUI
