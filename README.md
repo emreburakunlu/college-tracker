@@ -1,32 +1,47 @@
-# Tossel - College Tracker
+# Tossel
 
-An iOS app for tracking courses, graded items and GPA on your own letter-grade scale.
+**Track your courses, grades and GPA on your own grading scale.**
 
-## Screenshots
+Tossel is an iPhone app for university students. Add your courses, enter each exam and assignment, and see your GPA update as you go. It works with any letter-grade system, and everything stays on your phone.
 
 <p>
   <img src="docs/screenshots/01-home.png" width="180" alt="Home">
-  <img src="docs/screenshots/02-course.png" width="180" alt="Course">
-  <img src="docs/screenshots/03-semesters.png" width="180" alt="Semesters">
   <img src="docs/screenshots/06-calendar.png" width="180" alt="Calendar">
+  <img src="docs/screenshots/03-semesters.png" width="180" alt="Semesters">
+  <img src="docs/screenshots/08-settings.png" width="180" alt="Settings">
+</p>
+<p>
+  <img src="docs/screenshots/02-course.png" width="180" alt="Course">
+  <img src="docs/screenshots/04-semester.png" width="180" alt="Semester">
+  <img src="docs/screenshots/05-grade-scale.png" width="180" alt="Grade scale">
+  <img src="docs/screenshots/07-assistant.png" width="180" alt="Assistant">
 </p>
 
-More in [docs/screenshots](docs/screenshots): semester page, grade scale editor, assistant.
-All screenshots use fictional sample data.
+*Home, calendar, semesters and settings. Below: course page, semester page, grade scale editor and assistant. All screenshots use fictional sample data.*
 
-## Features
+## What it does
 
-- Semesters, courses and graded items (final, midterm, quiz, homework, lab or a custom name).
+**See where you stand**
+- Home shows your cumulative GPA, this term's GPA, and what is coming up next.
+- Credit-weighted semester and cumulative GPA. Letters that are not on your scale are kept but left out of the GPA.
+
+**Track every course**
+- Semesters, courses and graded items: final, midterm, quiz, homework, lab or a custom name.
 - Two scoring modes: weighted (average times weight) or direct sum (points added as they are).
 - Grading rules: best N of M, a weight per entry, a minimum score, bonus items.
-- Configurable grade scale. Presets for A-F, A+ to F (4.0 or 4.3) and AA-FF, or edit letters and points.
-- Credit-weighted semester and cumulative GPA. Letters that are not on the scale are kept but left out of the GPA.
-- "What do I need on the final?" calculator with a target average per course.
-- Calendar of upcoming items in list or month view, and optional exam reminders as local notifications.
 - Study status per item: not started, studying, submitted, done.
-- Syllabus import from a PDF or screenshots. Weights and dates are filled in for review, and nothing is saved until you confirm.
-- Chat assistant for data entry, for example "85 on midterm 2 of BIO220". It proposes changes with undo, and nothing is saved until you apply them.
-- Grade reveal screen with confetti and haptics, which can be turned off.
+
+**Use your own grading scale**
+- Presets for A-F, A+ to F (4.0 or 4.3) and AA-FF, or edit the letters and points yourself.
+
+**Plan ahead**
+- "What do I need on the final?" calculator with a target average per course.
+- Calendar of upcoming items in list or month view, with optional exam reminders.
+
+**Save time**
+- Import a syllabus from a PDF or screenshots. Weights and dates are filled in for review, and nothing is saved until you confirm.
+- Chat assistant for data entry, for example "85 on midterm 2 of BIO220". It proposes changes you can undo, and nothing is saved until you apply them.
+- A grade reveal screen with confetti and haptics, which you can turn off.
 
 ## Tech stack
 
