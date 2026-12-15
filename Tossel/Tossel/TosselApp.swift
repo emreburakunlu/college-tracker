@@ -5,6 +5,7 @@
 
 import SwiftUI
 import SwiftData
+import os
 
 @main
 struct TosselApp: App {
@@ -23,24 +24,39 @@ struct TosselApp: App {
         #if DEBUG
         if DebugDemoStore.isEnabled, let demo = try? DebugDemoStore.makeContainer() {
             container = demo
+            storeFailed = false
             return
         }
         #endif
+        let schema = Schema([Semester.self, Course.self, GradeElement.self, GradeEntry.self, UserProfile.self])
         do {
-            container = try ModelContainer(
-                for: Semester.self, Course.self, GradeElement.self, GradeEntry.self,
-                    UserProfile.self
-            )
+            container = try ModelContainer(for: schema)
+            storeFailed = false
         } catch {
-            fatalError("Failed to create ModelContainer: \(error)")
+            // Never crash on launch and never delete the user's data: open an empty
+            // in-memory store and show a notice instead. The on-disk store is left
+            // untouched, so an update that fixes the cause can still read it.
+            Self.log.error("Failed to open the data store: \(String(describing: error), privacy: .public)")
+            storeFailed = true
+            do {
+                container = try ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+            } catch {
+                fatalError("Failed to create even an in-memory ModelContainer: \(error)")
+            }
         }
     }
+
+    /// True when the on-disk store could not be opened and the app runs on an empty in-memory store.
+    private let storeFailed: Bool
+    private static let log = Logger(subsystem: "com.emre.CollegeTracker", category: "Store")
 
     var body: some Scene {
         WindowGroup {
             ZStack {
                 Group {
-                    if showsPopGallery {
+                    if storeFailed {
+                        StoreErrorView()
+                    } else if showsPopGallery {
                         debugGallery
                     } else if hasCompletedOnboarding {
                         MainTabView()
@@ -88,5 +104,16 @@ struct TosselApp: App {
         #if DEBUG
         PopGallery()
         #endif
+    }
+}
+
+/// Shown instead of the app when the saved data could not be opened.
+private struct StoreErrorView: View {
+    var body: some View {
+        ContentUnavailableView {
+            Label("Couldn't open your data", systemImage: "exclamationmark.triangle")
+        } description: {
+            Text("Tossel couldn't read its saved courses and grades. Nothing was deleted. Close the app and open it again, or check the App Store for an update.")
+        }
     }
 }
